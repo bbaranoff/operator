@@ -70,8 +70,28 @@ _osmo_priv_index() {
     case "$n" in [1-9]) ;; *) n=1 ;; esac
     printf '%s' "$n"
 }
-op_private_ip()   { echo "192.168.$(($(_osmo_priv_index "$1") + 1)).10"; }
-op_private_gw()   { echo "192.168.$(($(_osmo_priv_index "$1") + 1)).1"; }
+# ── A HOST WITHOUT THE PRIVATE SEGMENT: THE LOOPBACK ────────────────────────
+# 192.168.<index+1>.10 is the address of a container (or of a node of the ISO
+# plan). On a plain host (the PPA bench) no interface carries it: the GGSN
+# (gtp bind-ip) and the SGSN (ns listen) refuse to start. There, the services
+# take 127.0.0.2 (the address the HLR and the STP already use) and GSMTAP goes
+# to 127.0.0.1. OSMO_PRIV_IP / OSMO_PRIV_GW force a value.
+_osmo_priv_natif() {   # 0: plain host on which nothing carries the planned address $1
+    [ "${OSMO_PRIV_BY_OP:-0}" = "1" ] && return 1
+    if [ -f /.dockerenv ] || grep -qa 'docker\|containerd' /proc/1/cgroup 2>/dev/null; then return 1; fi
+    command -v ip >/dev/null 2>&1 || return 1
+    ! ip -o -4 addr show 2>/dev/null | awk -v w="$1" '{ split($4, a, "/"); if (a[1] == w) { f = 1; exit } } END { exit !f }'
+}
+op_private_ip() {
+    [ -n "${OSMO_PRIV_IP:-}" ] && { echo "$OSMO_PRIV_IP"; return; }
+    local a="192.168.$(($(_osmo_priv_index "$1") + 1)).10"
+    if _osmo_priv_natif "$a"; then echo 127.0.0.2; else echo "$a"; fi
+}
+op_private_gw() {
+    [ -n "${OSMO_PRIV_GW:-}" ] && { echo "$OSMO_PRIV_GW"; return; }
+    local n="$(($(_osmo_priv_index "$1") + 1))"
+    if _osmo_priv_natif "192.168.$n.10"; then echo 127.0.0.1; else echo "192.168.$n.1"; fi
+}
 op_private_net()  { echo "192.168.$(($(_osmo_priv_index "$1") + 1)).0/24"; }
 op_netns()        { echo "osmo-op$1"; }
 op_rctx_msc()     { echo $(( $1 * 100 + 10 )); }

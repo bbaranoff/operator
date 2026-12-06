@@ -61,9 +61,9 @@ quoi() { case "$1" in
     osmocom) echo "Osmocom network, rendered -> /etc/osmocom" ;; mobile) echo "the mobile -> $MAISON/.osmocom/bb/mobile.cfg" ;;
     asterisk) echo "the PBX -> /etc/asterisk" ;; esac; }
 installer() {
-    local s src dst n m g mode
+    local s src dst n m g a mode
     for s in "$@"; do
-        n=0; m=0; g=0
+        n=0; m=0; g=0; a=0
         fichiers "$s" >/dev/null || { echo "install_configs : jeu « $s » inconnu ($SETS)" >&2; continue; }
         rendu || { echo "install_configs : $s : rendu impossible, rien posé" >&2; continue; }
         while IFS=$'\t' read -r src vrai; do
@@ -71,6 +71,11 @@ installer() {
             m=$((m+1)); dst="$DESTDIR$vrai"
             cmp -s "$src" "$dst" 2>/dev/null && continue
             case "$vrai" in /etc/osmocom/*) protege "$vrai" && { g=$((g+1)); continue; } ;; esac
+            # --auto: a conffile another package has unpacked but not configured yet (FILE.dpkg-new)
+            # is left to dpkg - a file written here first makes dpkg ask "install the package
+            # maintainer's version?" for each of them. The trigger (debian/triggers) runs this
+            # again once that package is configured, and its stock file is replaced then.
+            if [ "$AUTO" = 1 ] && [ -e "$dst.dpkg-new" ]; then a=$((a+1)); continue; fi
             # --auto: what is there stays, unless it is not a configuration of the bench
             if [ "$AUTO" = 1 ] && [ -e "$dst" ] && ! etranger "$dst" "$vrai"; then g=$((g+1)); continue; fi
             [ -e "$dst" ] && cp -a "$dst" "$dst.avant-configs"
@@ -80,7 +85,7 @@ installer() {
         # what goes into the home of the user belongs to the user
         [ "$s" = mobile ] && [ -d "$DESTDIR$MAISON/.osmocom" ] && chown -R --reference="$MAISON" "$DESTDIR$MAISON/.osmocom" 2>/dev/null
         if [ "$m" = 0 ]; then echo "install_configs : $s : source absente (pbx manquant ?)"
-        else echo "install_configs : $s : $n fichier(s) posé(s) sur $m$([ "$g" = 0 ] || echo ", $g déjà là gardé(s)") ($(quoi "$s"))"; fi
+        else echo "install_configs : $s : $n fichier(s) posé(s) sur $m$([ "$g" = 0 ] || echo ", $g déjà là gardé(s)")$([ "$a" = 0 ] || echo ", $a laissé(s) à dpkg (posés au déclencheur)") ($(quoi "$s"))"; fi
     done
 }
 case "${1:-}" in

@@ -21,6 +21,8 @@ mod_stp_check() {
     [ -r "$(_stp_cfg)" ] || {
         mod_hint "déployez la configuration : cp configs/osmo-stp.cfg $OSMOCOM_CFG/"
         mod_fail "configuration illisible : $(_stp_cfg)"; return $MOD_RC_FAIL; }
+    # the bench loads the module itself (root on a host); a container cannot, hence the hint below
+    [ -e /proc/net/sctp/snmp ] || modprobe sctp 2>/dev/null || true
     if [ ! -e /proc/net/sctp/snmp ] && ! lsmod 2>/dev/null | grep -q '^sctp'; then
         mod_hint "chargez le module côté hôte : modprobe sctp (un conteneur ne peut pas le faire)"
         mod_fail "SCTP indisponible dans ce noyau — l'écoute M3UA est impossible"

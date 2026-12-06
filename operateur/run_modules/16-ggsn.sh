@@ -22,6 +22,8 @@ mod_ggsn_check() {
     [ -r "$(_ggsn_cfg)" ] || {
         mod_hint "déployez la configuration : cp configs/osmo-ggsn.cfg $OSMOCOM_CFG/"
         mod_fail "configuration illisible : $(_ggsn_cfg)"; return $MOD_RC_FAIL; }
+    # kernel GTP: only needed by « gtpu-mode kernel-gtp », loaded when the host has it (never fatal)
+    [ -d /sys/module/gtp ] || modprobe gtp 2>/dev/null || true
     local ip; ip="$(_ggsn_ip)"
     [ -n "$ip" ] || { mod_fail "« gtp bind-ip » absent de $(_ggsn_cfg)"; return $MOD_RC_FAIL; }
     core_ip_local "$ip" || {
