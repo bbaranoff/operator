@@ -5,7 +5,7 @@ MOD_REGISTER modem-trxcon "Couche 1 du MS GPRS (trxcon, second MS du fake_trx)"
 MOD_REQUIRED[modem-trxcon]=0
 MOD_DEPS[modem-trxcon]="sidecar-faketrx"
 MOD_TIMEOUT[modem-trxcon]=20
-MOD_ENABLED_IF[modem-trxcon]='[ "${MODEM_GPRS:-1}" = 1 ]'
+MOD_ENABLED_IF[modem-trxcon]='[ "${SIDECAR:-0}" = 1 ] && [ "${MODEM_GPRS:-1}" = 1 ]'
 
 : "${SC_TRXCON_BIN:=trxcon}"
 

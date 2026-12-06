@@ -5,6 +5,9 @@ MOD_REGISTER sidecar-faketrx "Transceiver simulé du BTS#1"
 MOD_REQUIRED[sidecar-faketrx]=1
 MOD_DEPS[sidecar-faketrx]="sidecar-cfg"
 MOD_TIMEOUT[sidecar-faketrx]=20
+# [2026-12-06] ONE BTS by default (ARFCN 1, the mobile on stick 1): the second BTS and all that
+# hangs on it (fake_trx, MS#2, the GPRS modem) start only with SIDECAR=1.
+MOD_ENABLED_IF[sidecar-faketrx]='[ "${SIDECAR:-0}" = 1 ]'
 
 : "${FAKETRX_PY:=${OSMOCOM_BB:-${GSM_ROOT}/osmocom-bb}/src/target/trx_toolkit/fake_trx.py}"
 : "${FAKETRX_PYTHON:=python3}"

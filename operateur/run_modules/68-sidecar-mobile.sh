@@ -4,6 +4,9 @@ MOD_REGISTER sidecar-mobile "Second abonné (MS#2)"
 MOD_REQUIRED[sidecar-mobile]=0
 MOD_DEPS[sidecar-mobile]="sidecar-trxcon"
 MOD_TIMEOUT[sidecar-mobile]=30
+# [2026-12-06] ONE BTS by default (ARFCN 1, the mobile on stick 1): the second BTS and all that
+# hangs on it (fake_trx, MS#2, the GPRS modem) start only with SIDECAR=1.
+MOD_ENABLED_IF[sidecar-mobile]='[ "${SIDECAR:-0}" = 1 ]'
 
 : "${SC_MOBILE_BIN:=mobile}"
 : "${SC_MOBILE_DELAY:=3}"

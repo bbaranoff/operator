@@ -5,6 +5,9 @@ MOD_REGISTER sidecar-bts "Station de base BTS#1 (side-car)"
 MOD_REQUIRED[sidecar-bts]=1
 MOD_DEPS[sidecar-bts]="sidecar-faketrx bsc"
 MOD_TIMEOUT[sidecar-bts]=30
+# [2026-12-06] ONE BTS by default (ARFCN 1, the mobile on stick 1): the second BTS and all that
+# hangs on it (fake_trx, MS#2, the GPRS modem) start only with SIDECAR=1.
+MOD_ENABLED_IF[sidecar-bts]='[ "${SIDECAR:-0}" = 1 ]'
 
 : "${SC_BTS_BIN:=osmo-bts-trx}"
 : "${SC_BTS_STAB_SECS:=8}"

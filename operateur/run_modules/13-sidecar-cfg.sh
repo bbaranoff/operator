@@ -5,6 +5,9 @@ MOD_REGISTER sidecar-cfg "Configurations du BTS#1 (side-car)"
 MOD_REQUIRED[sidecar-cfg]=1
 MOD_DEPS[sidecar-cfg]="config"
 MOD_TIMEOUT[sidecar-cfg]=10
+# [2026-12-06] ONE BTS by default (ARFCN 1, the mobile on stick 1): the second BTS and all that
+# hangs on it (fake_trx, MS#2, the GPRS modem) start only with SIDECAR=1.
+MOD_ENABLED_IF[sidecar-cfg]='[ "${SIDECAR:-0}" = 1 ]'
 MOD_CONFIG[sidecar-cfg]="osmo-bts-trx-bts1.cfg"
 
 : "${BSC_CFG:=${OSMOCOM_CFG:-/etc/osmocom}/osmo-bsc.cfg}"

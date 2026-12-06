@@ -8,7 +8,7 @@ MOD_REQUIRED[modem-gprs]=0
 MOD_DEPS[modem-gprs]="modem-trxcon sidecar-pcu abonnes-hlr"
 MOD_TIMEOUT[modem-gprs]=90
 # [2026-12-06] the PCU is off for now: PCU=1 turns it (and the modem's GPRS) back on
-MOD_ENABLED_IF[modem-gprs]='[ "${MODEM_GPRS:-1}" = 1 ] && [ "${PCU:-0}" = 1 ]'
+MOD_ENABLED_IF[modem-gprs]='[ "${SIDECAR:-0}" = 1 ] && [ "${MODEM_GPRS:-1}" = 1 ] && [ "${PCU:-0}" = 1 ]'
 
 : "${HLR_VTY_PORT:=4258}"
 # [2026-12-06] the operator the configs were generated for (radio-plan.env), not a fixed 1
