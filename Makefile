@@ -1,5 +1,5 @@
 # operator - the Osmocom network: its configuration, its launcher, its installation.
-#   make install [BINDIR=/usr/local/bin]   links operator and op_norf into BINDIR
+#   make install [BINDIR=/usr/local/bin]   links osmocom, operator and op_norf into BINDIR
 #   make osmo                              ./install.sh: the Osmocom stack from source + /etc/osmocom
 #   make configs                           ./install.sh --configs
 #   make check                             ./install.sh --check
@@ -14,6 +14,7 @@ install:
 	install -d $(DESTDIR)$(BINDIR)
 	ln -sfn $(CURDIR)/operator $(DESTDIR)$(BINDIR)/operator
 	ln -sfn $(CURDIR)/op_norf  $(DESTDIR)$(BINDIR)/op_norf
+	ln -sfn $(CURDIR)/osmocom  $(DESTDIR)$(BINDIR)/osmocom
 
 osmo:
 	$(CURDIR)/install.sh
@@ -25,7 +26,7 @@ check:
 	$(CURDIR)/install.sh --check
 
 uninstall:
-	rm -f $(DESTDIR)$(BINDIR)/operator $(DESTDIR)$(BINDIR)/op_norf
+	rm -f $(DESTDIR)$(BINDIR)/operator $(DESTDIR)$(BINDIR)/op_norf $(DESTDIR)$(BINDIR)/osmocom
 
 .PHONY: all install osmo configs check uninstall
 

@@ -10,7 +10,7 @@ Rules-Requires-Root: no
 Package: osmo-banc-operator
 Architecture: all
 Depends: ${misc:Depends}, python3, python3-numpy, osmo-banc-pbx
-Recommends: osmo-stp, osmo-hlr, osmo-mgw, osmo-msc, osmo-bsc, osmo-bts-trx, osmo-pcu, osmo-ggsn, osmo-sgsn, osmo-sip-connector, osmo-banc-no-rf
+Recommends: osmo-stp, osmo-hlr, osmo-mgw, osmo-msc, osmo-bsc, osmo-bts-trx, osmo-pcu, osmo-ggsn, osmo-sgsn, osmo-sip-connector, osmo-banc-interface
 Suggests: asterisk, tmux
 Description: Osmocom network of the GSM bench (configs, launcher)
  The Osmocom network of the GSM bench: configuration templates rendered into
