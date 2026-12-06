@@ -7,7 +7,7 @@ GGSN, SGSN, PCU, Asterisk, sip-connector, SMSC), the BTS and the side-car, the t
     osmocom            # the Osmocom network, in the background (tmux attach -t calypso)
     osmocom stop | status
 
-The bench, command by command: `osmocom  interface  dspcon  qosmocon  mobile  [grgsm] [pbx]`.
+The bench, command by command: `interface  osmocom  dspcon  qosmocon  mobile  [grgsm] [pbx]`.
 `osmocom` does not start Asterisk nor osmo-sip-connector (`pbx` does). `operator` (the same
 with the PBX) and `op_norf` (osmocom then interface) are kept. `scripts/` also holds
 `start-phase.sh`, `ms-flotte.sh`, `banc-repro.sh`, `install-kernel-realtime.sh` (from the

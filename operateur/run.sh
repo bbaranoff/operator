@@ -238,7 +238,14 @@ for m in "${selected[@]}"; do
 
     dep_ko=""
     for d in ${MOD_DEPS[$m]}; do
-        case "${STATE[$d]:-absent}" in ok|skip) ;; *) dep_ko="$d"; break;; esac
+        case "${STATE[$d]:-absent}" in
+            ok|skip) ;;
+            # a dependency outside this run (--only, --skip: « pbx » plays asterisk,sip-connector and
+            # depends on msc) is met when it is running: its own status says so
+            absent) dp="$(mod_prefix "$d")"
+                    if declare -F "${dp}_status" >/dev/null && "${dp}_status" >/dev/null 2>&1; then :; else dep_ko="$d"; break; fi ;;
+            *) dep_ko="$d"; break ;;
+        esac
     done
     if [ -n "$dep_ko" ]; then
         say_end "$(t skip)" "$C_SK" "$(t_mod "$m")" "$(t dep_ko "$dep_ko")"

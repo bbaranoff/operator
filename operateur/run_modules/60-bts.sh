@@ -25,6 +25,11 @@ mod_bts_check() {
         mod_fail "configuration de la BTS illisible : $BTS_CFG"
         return $MOD_RC_FAIL
     }
+    # the unit of the osmo-bts-trx package (enabled at install, Restart=always) runs the same
+    # configuration: it would hold the transceiver and the VTY against the BTS started here
+    if command -v systemctl >/dev/null 2>&1 && systemctl is-active --quiet osmo-bts-trx 2>/dev/null; then
+        systemctl stop osmo-bts-trx 2>/dev/null && mod_say "unité systemd osmo-bts-trx arrêtée : la BTS est celle de ce module"
+    fi
     have_port "${BSC_VTY_PORT:-4242}" || mod_say "AVERTISSEMENT : le VTY du BSC (${BSC_VTY_PORT:-4242}) ne répond pas — l'OML risque de boucler"
     mod_say "binaire=$OSMO_BTS_TRX cfg=$BTS_CFG"
     mod_ok
@@ -77,7 +82,7 @@ mod_bts_wait() {
     if ! wait_until "${MOD_TIMEOUT[bts]}" "VTY de la BTS ($BTS_VTY_PORT)" have_port "$BTS_VTY_PORT"; then
         modb_tail "$BTS_LOG" 25
         if [ "$pid" != 0 ] && ! kill -0 "$pid" 2>/dev/null; then
-            mod_hint "causes fréquentes : phy/instance absente de $BTS_CFG, ou unit-id déjà pris par une autre BTS"
+            mod_hint "interface tourne-t-elle (interface status) ? c'est l'émetteur de la BTS : « interface » AVANT « osmocom ». Sinon : phy/instance absente de $BTS_CFG, ou unit-id déjà pris par une autre BTS"
             mod_fail "osmo-bts-trx s'est arrêté pendant son initialisation"
         else
             mod_hint "détail : $BTS_LOG"
