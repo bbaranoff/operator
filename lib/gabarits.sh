@@ -312,6 +312,26 @@ _gab_fixups_natifs() {
         sed -i "/^gsmtap\$/,/^!\$/ s/^\([[:space:]]*remote-host[[:space:]]\+\).*/\1127.0.0.1/" "$f"
     done
 
+    # 2b. mobile.cfg: THE VOICE IS THE DSP ROM'S (BANC_VOCODEUR=rom, the default; interface.env
+    #    CALYPSO_VSP=1). The mobile must then be in « io-handler l1phy », the only mode where the
+    #    firmware lifts the vocoder mutes, and WITHOUT io-tch-format or ALSA devices: under l1phy
+    #    the mobile refuses them. With the template's « io-handler gapk » the mobile opens the ALSA
+    #    devices gsm_in / gsm_out, which a plain host does not have: « Failed to initialize GAPK
+    #    I/O », a call established but without voice. Same transformation as c54x_exe/run.sh
+    #    (config_vocodeur_rom). BANC_VOCODEUR=hote keeps gapk.
+    if [ "${BANC_VOCODEUR:-rom}" = rom ]; then
+        for f in "$src/osmocom/mobile.cfg" "$src/bb/mobile.cfg" "$src/bb/mobile_group1.cfg"; do
+            [ -f "$f" ] || continue
+            awk '
+                /^ tch-voice/ { voix = 1; print; next }
+                /^ [^ ]/      { voix = 0 }
+                voix && /^  io-handler gapk/ { print "  io-handler l1phy"; next }
+                voix && /^  (io-tch-format|alsa-output-dev|alsa-input-dev)/ { next }
+                voix && /^!/ { next }
+                { print }' "$f" > "$f.tmp" && mv -f "$f.tmp" "$f"
+        done
+    fi
+
     # 3. pjsip.conf: on a flat host there is no NAT boundary to declare.
     #    external_* makes pjsip REWRITE Contact and SDP for any peer outside
     #    local_net - a LAN Linphone would receive an unreachable address.
