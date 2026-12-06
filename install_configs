@@ -50,9 +50,14 @@ fichiers() {
     local f
     case "$1" in
         osmocom)  [ -n "$RENDU" ] || return 0; for f in "$RENDU"/osmocom/*; do [ -f "$f" ] && [ "${f##*/}" != mobile.cfg ] && printf '%s\t%s\n' "$f" "/etc/osmocom/${f##*/}"; done ;;
-        mobile)   [ -n "$RENDU" ] || return 0; [ -f "$RENDU/bb/mobile.cfg" ] && printf '%s\t%s\n' "$RENDU/bb/mobile.cfg" "$MAISON/.osmocom/bb/mobile.cfg"
-                  # sudo osmo-all, sudo mobile: HOME is the one of root, the mobile reads its file there
-                  [ "$MAISON" != /root ] && [ -f "$RENDU/bb/mobile.cfg" ] && printf '%s\t%s\n' "$RENDU/bb/mobile.cfg" /root/.osmocom/bb/mobile.cfg ;;
+        mobile)   [ -n "$RENDU" ] || return 0
+                  # mobile.cfg: the voice by the DSP ROM (io-handler l1phy); mobile-gapk.cfg: by gapk (grgsm_exe)
+                  for f in mobile.cfg mobile-gapk.cfg; do
+                      [ -f "$RENDU/bb/$f" ] || continue
+                      printf '%s\t%s\n' "$RENDU/bb/$f" "$MAISON/.osmocom/bb/$f"
+                      # sudo osmo-all, sudo mobile: HOME is the one of root, the mobile reads its file there
+                      [ "$MAISON" != /root ] && printf '%s\t%s\n' "$RENDU/bb/$f" "/root/.osmocom/bb/$f"
+                  done ;;
         asterisk) [ -n "$RENDU" ] || return 0; for f in "$RENDU"/asterisk/*.conf; do [ -f "$f" ] && [ "${f##*/}" != asound.conf ] && printf '%s\t%s\n' "$f" "/etc/asterisk/${f##*/}"; done ;;
         *) return 1 ;;
     esac; return 0
