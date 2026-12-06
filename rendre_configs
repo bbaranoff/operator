@@ -1,0 +1,28 @@
+#!/bin/bash
+# rendre_configs - the templates of configs/ RENDERED with their default values (2026-12-06).
+#
+#   rendre_configs DEST    writes DEST/osmocom, DEST/asterisk and DEST/bb: every __TOKEN__ replaced
+#                          (MCC, MNC, ARFCN, Ki, IMSI...), with the values osmocom itself uses:
+#                          operateur/environnement/bench.env, then globals.conf when there is one.
+#
+# Nothing is installed here. install_configs (package osmo-banc-configs) puts the result at its
+# places at install; osmocom renders the same way at every start (run_modules/08-gabarits.sh).
+set -uo pipefail
+TREE="$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")"
+case "${1:-}" in ''|-h|--help) sed -n '2,9p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;; esac
+DEST="$1"
+set -a; . "$TREE/operateur/environnement/bench.env"; set +a
+. "$TREE/lib/gabarits.sh" || { echo "rendre_configs : lib/gabarits.sh introuvable" >&2; exit 2; }
+# the same defaults as run_modules/08-gabarits.sh
+: "${OPERATOR_ID:=1}" "${MCC:=001}" "${MNC:=01}" "${OPERATOR_NAME:=OsmoDirect}"
+inter_shutdown="shutdown"
+grep -q '^MULTI_HUB_IP=' "${OSMO_MULTI_CONF:-/etc/osmocom/osmo-multi.conf}" 2>/dev/null && inter_shutdown=""
+mkdir -p "$DEST" && DEST="$(cd "$DEST" && pwd)" || exit 1
+cd "$TREE" || exit 1
+OSMO_NO_REGEN=0 apply_config_templates "$DEST" "$(op_private_ip "$OPERATOR_ID")" "$(op_private_gw "$OPERATOR_ID")" \
+    "$OPERATOR_ID" "1.1.1" "1.1.2" "1.1.3" "$MCC" "$MNC" "$OPERATOR_NAME" \
+    "${INTER_STP_IP:-127.0.0.1}" "$inter_shutdown" "1" >/dev/null || { echo "rendre_configs : le rendu a échoué" >&2; exit 1; }
+_gab_fixups_natifs "$DEST" >/dev/null
+restants="$(grep -rlE '__[A-Z0-9_]+__' "$DEST/osmocom" "$DEST/asterisk" "$DEST/bb" 2>/dev/null | tr '\n' ' ')"
+[ -z "$restants" ] || { echo "rendre_configs : jetons non substitués : $restants" >&2; exit 1; }
+exit 0

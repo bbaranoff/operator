@@ -448,7 +448,7 @@ install_configs_native() {
 #   gab_poser osmo-hlr.cfg       -> /etc/osmocom/osmo-hlr.cfg
 #   gab_poser pjsip.conf         -> /etc/asterisk/pjsip.conf
 # A file in place is KEPT (start.sh --configure / --regen rewrite the whole set in phase 1),
-# unless GAB_ECRASER=1; a file named in /etc/osmocom/.proteges is never overwritten.
+# unless GAB_ECRASER=1 or it is not a configuration of the bench (gab_etranger); a file named in /etc/osmocom/.proteges is never overwritten.
 # Each file posed is noted in gab_rendu/.poses (the asterisk module replays the WAN after them).
 gab_rendu() { printf '%s\n' "${GAB_RENDU:-${RUN_DIR:-/tmp/calypso}/gabarits}"; }
 
@@ -463,6 +463,18 @@ gab_rendre() {   # gab_rendre <apply_config_templates arguments after dest>
 gab_fichiers() {   # every file rendered, by name
     local d f; d="$(gab_rendu)"
     for f in "$d"/osmocom/* "$d"/asterisk/*; do [ -f "$f" ] && printf '%s\n' "${f##*/}"; done
+}
+
+# [2026-12-06] A file in place that is NOT a configuration of the bench is not kept: a raw template
+# (tokens __MCC__... still in it: the daemon would refuse it), or the stock file of a package
+# (the conffile osmo-hlr, osmo-bsc, asterisk... ship: their network, not the one of the bench).
+gab_etranger() {   # gab_etranger FILE
+    local f=$1 h p
+    grep -qE '__[A-Z0-9_]+__' "$f" 2>/dev/null && return 0
+    command -v dpkg-query >/dev/null 2>&1 || return 1
+    h="$(md5sum "$f" 2>/dev/null | cut -d' ' -f1)"; [ -n "$h" ] || return 1
+    p="$(dpkg-query -S "$f" 2>/dev/null | head -1 | cut -d: -f1 | cut -d, -f1)"; [ -n "$p" ] || return 1
+    dpkg-query -W -f='${Conffiles}\n' "$p" 2>/dev/null | grep -qF " $f $h"
 }
 
 gab_poser() {   # gab_poser FILE... : from the rendered templates to /etc/osmocom or /etc/asterisk
@@ -480,7 +492,8 @@ gab_poser() {   # gab_poser FILE... : from the rendered templates to /etc/osmoco
             echo "gabarits : $f protege ($prot) : conserve"; continue
         fi
         if [ -f "$dst" ] && [ "${GAB_ECRASER:-0}" != 1 ]; then
-            echo "gabarits : $dst conserve"; continue
+            if gab_etranger "$dst"; then echo "gabarits : $dst n'est pas une configuration du banc (gabarit brut ou fichier d'origine d'un paquet) : remplace"
+            else echo "gabarits : $dst conserve"; continue; fi
         fi
         mkdir -p "$(dirname "$dst")" && cp -f "$src" "$dst" || { rc=1; continue; }
         case "$f" in *.sh) chmod +x "$dst" ;; esac

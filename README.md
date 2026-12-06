@@ -33,6 +33,7 @@ former scripts repository).
 
 Instead of `make osmo`, the Osmocom stack from Osmocom's own packages (OBS osmocom:latest):
 
+    sudo apt install -y curl      # Ubuntu 24.04 does not ship it
     sudo curl -fsSL https://obs.osmocom.org/projects/osmocom/public_key -o /usr/share/keyrings/osmocom.asc
     echo "deb [signed-by=/usr/share/keyrings/osmocom.asc] https://downloads.osmocom.org/packages/osmocom:/latest/xUbuntu_24.04/ ./" | sudo tee /etc/apt/sources.list.d/osmocom.list
     sudo apt update
@@ -62,3 +63,12 @@ The bridge and the air: `no_rf`. The bench scripts: `scripts`.
 
 Taken out of osmo-operator (`configs/`, `scripts/`, `lib/`, `operateur/`, `generate_configs.sh`,
 the network patches, the « osmo-core » stage of its Dockerfile) on 2026-12-06, from its commit ac030f6.
+
+## The configurations, rendered
+
+`rendre_configs DEST` renders the templates of `configs/` (and of the pbx repository) with every
+variable at its default value into DEST (`osmocom/`, `asterisk/`, `bb/`); the package
+osmo-banc-configs installs that result at install (`install_configs`). At start, `osmocom` keeps
+a file already in /etc/osmocom or /etc/asterisk, except one that is not a configuration of the
+bench - a raw template, or the stock file of an Osmocom or Asterisk package - which it replaces
+(`lib/gabarits.sh`, `gab_etranger`).
