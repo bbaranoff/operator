@@ -7,7 +7,8 @@ MOD_CONFIG[pcu]="osmo-pcu.cfg"   # posed by run.sh before the check (lib/gabarit
 MOD_DEPS[pcu]="sgsn"
 MOD_JOURNAL[pcu]="osmo-pcu"
 MOD_TIMEOUT[pcu]=20
-MOD_ENABLED_IF[pcu]='[ "${NO_OSMO_START:-0}" != 1 ] && [ "${CORE_GPRS:-1}" = 1 ]'
+# [2026-12-06] the PCU is off for now: PCU=1 turns it (and the modem's GPRS) back on
+MOD_ENABLED_IF[pcu]='[ "${NO_OSMO_START:-0}" != 1 ] && [ "${CORE_GPRS:-1}" = 1 ] && [ "${PCU:-0}" = 1 ]'
 
 : "${PCU_UNIT:=osmo-pcu}"
 : "${PCU_VTY_PORT:=4240}"

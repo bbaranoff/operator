@@ -24,7 +24,10 @@ tmux_layout() {
     # MS1_LOG (osmo-operator, 09-mobile-cfg-tmux.sh): rvinterf.log with Magnetite
     _w     ms1 "MS#1 | ${MS1_LOG_NOM:-mobile} du telephone emule - camp, LU, appels" \
         "$(_tail "'${MS1_LOG:-$L/mobile.log}'")" "$C_MS1"
-    _split ms1 "BTS#0 | sa station de base - ARFCN ${PONT_ARFCN:-${ARFCN:-${PLAN_ARFCN:-1}}}, unit-id 6001" \
+    # [2026-12-06] the plan generate_configs.sh rendered (radio-plan.env), not operator 0's 6001/6002/516
+    local _rp="${OSMOCOM_CFG:-/etc/osmocom}/radio-plan.env" _pv
+    _pv() { sed -n "s/^$1=//p" "$_rp" 2>/dev/null | tail -1; }
+    _split ms1 "BTS#0 | sa station de base - ARFCN ${PONT_ARFCN:-${ARFCN:-${PLAN_ARFCN:-$(_pv PLAN_ARFCN)}}}, unit-id ${PLAN_UNIT_ID:-$(_pv PLAN_UNIT_ID)}" \
         "$(_tail "'$L/bts.log'")" "$C_MS1"
     _split ms1 "GSMTAP | capture pcap - a ouvrir dans Wireshark" \
         "$(_tail "'$L/gsmtap.log'")" "$C_MS1"
@@ -32,7 +35,7 @@ tmux_layout() {
         "$(_tail "'$L/sidecar-mobile.log'")" "$C_MS2"
     _split ms2 "trxcon | sa couche 1 - TRXD <-> L1CTL (remplace le firmware)" \
         "$(_tail "'$L/sidecar-trxcon.log'")" "$C_MS2"
-    _split ms2 "BTS#1 | seconde station - ARFCN ${SC_ARFCN:-516}, unit-id ${SC_UNIT_ID:-6002}" \
+    _split ms2 "BTS#1 | seconde station - ARFCN ${SC_ARFCN:-$(_pv PLAN_ARFCN_BTS1)}, unit-id ${SC_UNIT_ID:-$(_pv PLAN_UNIT_ID_BTS1)}" \
         "$(_tail "'$L/sidecar-bts.log'")" "$C_MS2"
     _split ms2 "fake_trx | commutateur de bursts UDP ${SC_TRX_PORT:-5720} <-> ${SC_BB_PORT:-6720}" \
         "$(_tail "'$L/sidecar-faketrx.log'")" "$C_MS2"

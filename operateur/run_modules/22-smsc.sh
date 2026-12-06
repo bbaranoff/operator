@@ -8,6 +8,8 @@ MOD_DEPS[smsc]="hlr"
 MOD_TIMEOUT[smsc]=60
 MOD_ENABLED_IF[smsc]='[ "${NO_OSMO_START:-0}" != 1 ] && [ "${CORE_SMS:-1}" = 1 ]'
 
+# [2026-12-06] the operator the configs were generated for (radio-plan.env), not a fixed 1
+[ -n "${OPERATOR_ID:-}" ] || OPERATOR_ID="$(sed -n 's/^OPERATOR_ID=//p' "${OSMOCOM_CFG:-/etc/osmocom}/radio-plan.env" 2>/dev/null | tail -1)"
 : "${OPERATOR_ID:=1}"
 : "${SMSC_SCRIPT:=/etc/osmocom/smsc-start.sh}"
 : "${SMSC_RELAY_SCRIPT:=/etc/osmocom/sms-interop-relay.py}"

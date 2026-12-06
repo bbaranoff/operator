@@ -308,6 +308,13 @@ apply_config_templates() {
         bn=$(basename "$f"); [ "$bn" = "sms-routing.conf" ] && continue
         cp "$f" "$dest/asterisk/"
     done
+    # [2026-12-06] the Asterisk templates (pjsip, extensions, rtp, modules, manager-osmo, dongle,
+    # bluetooth-chan-mobile) live in the pbx repository: PBX_ROOT, else the clone next
+    # to this one, else $GSM_ROOT/asterisk.
+    local ast="${PBX_ROOT:-}"
+    [ -n "$ast" ] || { if [ -d "$_GC_HERE/../pbx/configs" ]; then ast="$_GC_HERE/../pbx"; else ast="${GSM_ROOT:-/opt/GSM}/pbx"; fi; }
+    [ -f "$ast/configs/pjsip.conf" ] || { echo "generate_configs : depot pbx introuvable ($ast/configs/pjsip.conf) - PBX_ROOT ?" >&2; return 1; }
+    cp "$ast"/configs/*.conf "$dest/asterisk/"
     # scripts/ as a whole, so that a script added later is never silently
     # left out.
     cp "$_GC_HERE"/scripts/* "$dest/osmocom/" 2>/dev/null || true

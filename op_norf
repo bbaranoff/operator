@@ -1,8 +1,9 @@
 #!/bin/bash
 # op_norf - operator then no_rf: the Osmocom services, then norf (2026-12-06).
 #
-#   op_norf [operator options]   operator --no-attach, then no_rf (the bridge; AIR=1: the air),
-#                                then the tmux session
+#   op_norf [operator options]   operator --no-attach, then no_rf (the bridge; AIR=1: the air);
+#                                the tmux session stays in the background (tmux attach -t calypso),
+#                                --attach to join it at the end
 #   op_norf --stop               no_rf --stop, then operator --stop
 #   op_norf --status             both
 #
@@ -22,12 +23,20 @@ case "${1:-}" in
     --status)  "$NO_RF" --status; exec "$HERE/operator" "$@" ;;
     --list|--dry-run|--check-paths|--reset) exec "$HERE/operator" "$@" ;;
 esac
-attach=1
-for a in "$@"; do [ "$a" = --no-attach ] && attach=0; done
-"$HERE/operator" --no-attach "$@" || { echo "op_norf : l'opérateur n'a pas démarré" >&2; exit 1; }
+# [2026-12-06] no tmux at the end by default: the session stays in the background
+attach=0
+args=()
+for a in "$@"; do
+    case "$a" in
+        --attach) attach=1 ;;
+        --no-attach) ;;
+        *) args+=("$a") ;;
+    esac
+done
+"$HERE/operator" --no-attach "${args[@]}" || { echo "op_norf : l'opérateur n'a pas démarré" >&2; exit 1; }
 "$NO_RF" --status >/dev/null || "$NO_RF" || exit 1
-if [ "$attach" = 1 ] && [ -t 1 ] && [ "${CALYPSO_NO_ATTACH:-0}" != 1 ] \
-   && tmux has-session -t "${TMUX_SESSION:-calypso}" 2>/dev/null; then
+if [ "$attach" = 1 ] && [ -t 1 ] && tmux has-session -t "${TMUX_SESSION:-calypso}" 2>/dev/null; then
     exec tmux attach -t "${TMUX_SESSION:-calypso}"
 fi
+echo "op_norf : réseau et no_rf lancés (supervision : tmux attach -t ${TMUX_SESSION:-calypso})"
 exit 0

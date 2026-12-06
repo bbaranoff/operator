@@ -6,13 +6,17 @@ CORE_LIB_LOADED=1
 : "${LOG_DIR:=$RUN_DIR/logs}"
 : "${CORE_VTY_HOST:=127.0.0.1}"
 
+# [2026-12-06] PATH order first (/usr/local/bin: the bench's compiled stack), and only a binary
+# whose libraries all load: /usr/bin first took the OBS osmo-pcu whose libosmoabis.so.17 is gone
+# (two stacks on one machine, osmo-operator 0b979ce), « le second osmo-pcu s'est arrete aussitot lance ».
 core_bin() {
-    local n="$1" p
-    for p in "/usr/bin/$n" "/usr/local/bin/$n"; do
-        [ -x "$p" ] && { printf '%s\n' "$p"; return 0; }
+    local n="$1" p first=""
+    for p in "$(command -v "$n" 2>/dev/null)" "/usr/local/bin/$n" "/usr/bin/$n"; do
+        [ -n "$p" ] && [ -x "$p" ] || continue
+        [ -n "$first" ] || first="$p"
+        if ! ldd "$p" 2>/dev/null | grep -q "not found"; then printf '%s\n' "$p"; return 0; fi
     done
-    p="$(command -v "$n" 2>/dev/null)" || return 1
-    [ -n "$p" ] && { printf '%s\n' "$p"; return 0; }
+    [ -n "$first" ] && { printf '%s\n' "$first"; return 0; }
     return 1
 }
 

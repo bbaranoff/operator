@@ -5,6 +5,15 @@ _RADIO_LIB_LOADED=1
 : "${SC_BB_PORT:=6720}"
 : "${SC_BTS_VTY_PORT:=4250}"
 : "${SC_MOBILE_VTY_PORT:=4248}"
+# [2026-12-06] the side-car's unit-id and ARFCN are those generate_configs.sh rendered
+# (radio-plan.env: 6000 + operator*10 + 2, 612 + operator*2). Run without start.sh
+# (operator, op_norf), the fixed 6002 was operator 0's: « no bts 1 » with an operator 1 osmo-bsc.cfg.
+_rp="${OSMOCOM_CFG:-/etc/osmocom}/radio-plan.env"
+if [ -r "$_rp" ]; then
+    [ -n "${SC_UNIT_ID:-}" ] || SC_UNIT_ID="$(sed -n 's/^PLAN_UNIT_ID_BTS1=//p' "$_rp" | tail -1)"
+    [ -n "${SC_ARFCN:-}" ] || SC_ARFCN="$(sed -n 's/^PLAN_ARFCN_BTS1=//p' "$_rp" | tail -1)"
+fi
+unset _rp
 : "${SC_UNIT_ID:=6002}"
 : "${SC_ARFCN:=516}"
 : "${SC_BTS_CFG:=${OSMOCOM_CFG:-/etc/osmocom}/osmo-bts-trx-bts1.cfg}"

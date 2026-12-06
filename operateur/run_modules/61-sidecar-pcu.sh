@@ -7,7 +7,8 @@ MOD_REGISTER sidecar-pcu "Second OsmoPCU (BTS#1, GPRS du modem)"
 MOD_REQUIRED[sidecar-pcu]=0
 MOD_DEPS[sidecar-pcu]="sgsn sidecar-bts"
 MOD_TIMEOUT[sidecar-pcu]=30
-MOD_ENABLED_IF[sidecar-pcu]='[ "${NO_OSMO_START:-0}" != 1 ] && [ "${CORE_GPRS:-1}" = 1 ] && [ "${MODEM_GPRS:-1}" = 1 ]'
+# [2026-12-06] the PCU is off for now: PCU=1 turns it (and the modem's GPRS) back on
+MOD_ENABLED_IF[sidecar-pcu]='[ "${NO_OSMO_START:-0}" != 1 ] && [ "${CORE_GPRS:-1}" = 1 ] && [ "${MODEM_GPRS:-1}" = 1 ] && [ "${PCU:-0}" = 1 ]'
 
 # One osmo-pcu serves only ONE BTS socket. The first one (18-pcu.sh) is on
 # /tmp/pcu_bts, the main BTS's; this one takes /tmp/pcu_bts2, the socket that

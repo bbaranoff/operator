@@ -19,6 +19,22 @@ GGSN, SGSN, PCU, Asterisk, sip-connector, SMSC), the BTS and the side-car, the t
     ./install.sh --check  # what is there
     sudo make install     # operator and op_norf in /usr/local/bin
 
+## Packages (.deb, Ubuntu 24.04)
+
+Instead of `make osmo`, the Osmocom stack from Osmocom's own packages (OBS osmocom:latest):
+
+    sudo curl -fsSL https://obs.osmocom.org/projects/osmocom/public_key -o /usr/share/keyrings/osmocom.asc
+    echo "deb [signed-by=/usr/share/keyrings/osmocom.asc] https://downloads.osmocom.org/packages/osmocom:/latest/xUbuntu_24.04/ ./" | sudo tee /etc/apt/sources.list.d/osmocom.list
+    sudo apt update
+    sudo apt install osmo-stp osmo-hlr osmo-mgw osmo-msc osmo-bsc osmo-bts-trx osmo-pcu osmo-ggsn osmo-sgsn osmo-sip-connector
+
+The same packages, frozen (versions in `versions-obs.txt`, sums in `obs-SHA256SUMS`):
+https://github.com/bbaranoff/osmo-operator/releases/download/debs-19042026/
+
+One stack only: these packages OR `make osmo` (/usr/local), never both. The packages lack the
+bench's patches (`install.sh --list`, e.g. osmo-hlr force-rand). Two stacks on one machine:
+osmo-hlr dies on `libosmoabis.so.17` (osmo-operator 0b979ce).
+
 ## Run
 
     operator              # the Osmocom services with their configuration (no phone, no bridge)

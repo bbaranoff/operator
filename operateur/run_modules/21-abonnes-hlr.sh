@@ -9,6 +9,8 @@ MOD_ENABLED_IF[abonnes-hlr]='[ "${NO_OSMO_START:-0}" != 1 ]'
 
 : "${HLR_VTY_PORT:=4258}"
 : "${HLR_DB:=/var/lib/osmocom/hlr.db}"
+# [2026-12-06] the operator the configs were generated for (radio-plan.env), not a fixed 1
+[ -n "${OPERATOR_ID:-}" ] || OPERATOR_ID="$(sed -n 's/^OPERATOR_ID=//p' "${OSMOCOM_CFG:-/etc/osmocom}/radio-plan.env" 2>/dev/null | tail -1)"
 : "${OPERATOR_ID:=1}"
 : "${N_MS:=1}"
 
