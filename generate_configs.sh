@@ -299,26 +299,26 @@ apply_config_templates() {
     mkdir -p "$dest/osmocom" "$dest/asterisk" "$dest/bb"
     local f bn
 
-    for f in configs/*.cfg; do
+    for f in "$_GC_HERE"/configs/*.cfg; do
         [ "$(basename "$f")" = "osmo-stp-interop.cfg" ] && continue
         cp "$f" "$dest/osmocom/"
     done
-    [ -f "configs/osmo-bts-virtual.cfg" ] && cp "configs/osmo-bts-virtual.cfg" "$dest/osmocom/"
-    for f in configs/*.conf; do
+    [ -f "$_GC_HERE/configs/osmo-bts-virtual.cfg" ] && cp "$_GC_HERE/configs/osmo-bts-virtual.cfg" "$dest/osmocom/"
+    for f in "$_GC_HERE"/configs/*.conf; do
         bn=$(basename "$f"); [ "$bn" = "sms-routing.conf" ] && continue
         cp "$f" "$dest/asterisk/"
     done
     # scripts/ as a whole, so that a script added later is never silently
     # left out.
-    cp scripts/* "$dest/osmocom/" 2>/dev/null || true
+    cp "$_GC_HERE"/scripts/* "$dest/osmocom/" 2>/dev/null || true
     chmod +x "$dest/osmocom"/*.sh 2>/dev/null || true
 
-    if [ -f "configs/mobile.cfg.template" ]; then
-        cp "configs/mobile.cfg.template" "$dest/bb/mobile.cfg"
-        cp "configs/mobile.cfg.template" "$dest/bb/mobile_group1.cfg"
-    elif [ -f "configs/mobile.cfg" ]; then
-        cp "configs/mobile.cfg" "$dest/bb/mobile.cfg"
-        cp "configs/mobile.cfg" "$dest/bb/mobile_group1.cfg"
+    if [ -f "$_GC_HERE/configs/mobile.cfg.template" ]; then
+        cp "$_GC_HERE/configs/mobile.cfg.template" "$dest/bb/mobile.cfg"
+        cp "$_GC_HERE/configs/mobile.cfg.template" "$dest/bb/mobile_group1.cfg"
+    elif [ -f "$_GC_HERE/configs/mobile.cfg" ]; then
+        cp "$_GC_HERE/configs/mobile.cfg" "$dest/bb/mobile.cfg"
+        cp "$_GC_HERE/configs/mobile.cfg" "$dest/bb/mobile_group1.cfg"
     fi
     # The SIM mode of the template follows --sap: "sim sap" only when
     # SAP_MODE=1 (set by --sap / --softsim in startup_scripts/01-defauts-options.sh),

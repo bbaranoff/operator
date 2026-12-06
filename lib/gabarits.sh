@@ -435,8 +435,8 @@ install_configs_native() {
     cp -f "$src/asterisk"/*.conf "${root}/etc/asterisk/" 2>/dev/null || true
     [ -f "$src/bb/mobile.cfg" ]        && cp -f "$src/bb/mobile.cfg"        "$HOME/.osmocom/bb/mobile.cfg"
     [ -f "$src/bb/mobile_group1.cfg" ] && cp -f "$src/bb/mobile_group1.cfg" "$HOME/.osmocom/bb/mobile_group1.cfg"
-    if [ -f configs/asound.conf ]; then
-        cp -f configs/asound.conf "${root}/etc/asound.conf"
+    if [ -f "$_GAB_ROOT"/configs/asound.conf ]; then
+        cp -f "$_GAB_ROOT"/configs/asound.conf "${root}/etc/asound.conf"
         ALSA_OUTPUT="gsm_out"; ALSA_INPUT="gsm_in"
     fi
 }
