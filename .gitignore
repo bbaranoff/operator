@@ -1,0 +1,3 @@
+globals.conf
+__pycache__/
+*.pyc
