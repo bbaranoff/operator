@@ -319,10 +319,10 @@ _gab_fixups_natifs() {
     #    devices gsm_in / gsm_out, which a plain host does not have: « Failed to initialize GAPK
     #    I/O », a call established but without voice. Same transformation as c54x_exe/run.sh
     #    (config_vocodeur_rom). BANC_VOCODEUR=hote keeps gapk.
-    #    mobile-gapk.cfg, beside it: the same file with its gapk block, for the layer 1 that has no
-    #    ROM vocoder (grgsm_exe): mobile -c ~/.osmocom/bb/mobile-gapk.cfg
+    #    mobile_grgsm.cfg, beside it: the same file with its gapk block, for the layer 1 that has no
+    #    ROM vocoder (grgsm_exe): mobile -c ~/.osmocom/bb/mobile_grgsm.cfg
     if [ "${BANC_VOCODEUR:-rom}" = rom ]; then
-        [ -f "$src/bb/mobile.cfg" ] && cp -f "$src/bb/mobile.cfg" "$src/bb/mobile-gapk.cfg"
+        [ -f "$src/bb/mobile.cfg" ] && cp -f "$src/bb/mobile.cfg" "$src/bb/mobile_grgsm.cfg"
         for f in "$src/osmocom/mobile.cfg" "$src/bb/mobile.cfg" "$src/bb/mobile_group1.cfg"; do
             [ -f "$f" ] || continue
             awk '
