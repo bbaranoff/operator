@@ -1,6 +1,6 @@
 #!/bin/bash
 # op_norf - kept for habit (2026-12-06): osmocom, then interface. The bench is now typed
-# command by command:  osmocom  interface  dspcon  qosmocon  mobile  [grgsm] [pbx] [configs]
+# command by command:  osmocom  interface  dspcon  qosmocon  mobile  [grgsm] [pbx]
 #
 #   op_norf [options]   osmocom [options], then interface
 #   op_norf --stop      interface stop, then osmocom stop

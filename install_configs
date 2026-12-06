@@ -1,0 +1,110 @@
+#!/bin/bash
+# install_configs - the configurations of the bench at their places, rendered (2026-12-06).
+#
+#   install_configs [SET...]          installs the sets (root); none given: all of them
+#   install_configs --auto [SET...]   what the package does at install: a file is written only
+#                               when it is missing, or when what is there is not a configuration
+#                               of the bench (a raw template, the stock file of an Osmocom or
+#                               Asterisk package); a file edited by hand is kept
+#   install_configs --list            the sets, where each goes, and whether it is in place
+#   install_configs --sets            their names
+#
+# Sets: osmocom (/etc/osmocom), mobile (~/.osmocom/bb/mobile.cfg), asterisk (/etc/asterisk).
+# The files are the templates of configs/ (and of the pbx repository) RENDERED with every
+# variable at its default value (MCC, MNC, ARFCN, Ki, IMSI...: rendre_configs). A raw template
+# (__MCC__) is never installed. A file already there and different is kept beside as
+# FILE.avant-configs before being replaced.
+# The package osmo-banc-operator runs this (--auto) at install, and again every time another
+# package writes into /etc/osmocom or /etc/asterisk (dpkg trigger): the files of the Osmocom
+# packages do not take the place back. There is no separate configs package any more.
+set -uo pipefail
+SELF="$(readlink -f "${BASH_SOURCE[0]}")"; TREE="$(dirname "$SELF")"
+G="${GSM_ROOT:-/opt/GSM}"
+OPERATOR="$TREE"; PBX="${PBX_ROOT:-$G/pbx}"
+MAISON="${CONFIGS_HOME:-$(getent passwd "${SUDO_USER:-$(id -un)}" | cut -d: -f6)}"; MAISON="${MAISON:-/root}"
+role() { if [ -t 2 ]; then printf '\033[1;33m%s\033[0m\n' "$*" >&2; else printf '%s\n' "$*" >&2; fi; }
+SETS="osmocom mobile asterisk"
+AUTO=0
+# the templates rendered with their defaults, once per run (sets osmocom, mobile, asterisk)
+RENDU=""
+trap '[ -z "$RENDU" ] || rm -rf "$RENDU"' EXIT
+rendu() {
+    [ -z "$RENDU" ] || return 0
+    [ -x "$OPERATOR/rendre_configs" ] || { echo "install_configs : $OPERATOR/rendre_configs absent (dépôt operator)" >&2; return 1; }
+    RENDU="$(mktemp -d)" || return 1
+    PBX_ROOT="$PBX" "$OPERATOR/rendre_configs" "$RENDU" >&2 || { rm -rf "$RENDU"; RENDU=""; return 1; }
+}
+# not a configuration of the bench: a raw template, or the stock conffile of a package
+etranger() {   # etranger FILE [its path for dpkg]
+    local f=$1 h p d="${2:-$1}"
+    grep -qE '__[A-Z0-9_]+__' "$f" 2>/dev/null && return 0
+    h="$(md5sum "$f" 2>/dev/null | cut -d' ' -f1)"; [ -n "$h" ] || return 1
+    p="$(dpkg-query -S "$d" 2>/dev/null | head -1 | cut -d: -f1 | cut -d, -f1)"; [ -n "$p" ] || return 1
+    dpkg-query -W -f='${Conffiles}\n' "$p" 2>/dev/null | grep -qF " $d $h"
+}
+protege() { grep -qxF "${1##*/}" <(sed 's/#.*//; s/[[:space:]]*$//' "$DESTDIR/etc/osmocom/.proteges" 2>/dev/null); }
+DESTDIR="${DESTDIR:-}"   # a prefix before every destination (tests)
+DEFAUT="osmocom mobile asterisk"
+# SOURCE<TAB>DESTINATION of every file of a set
+fichiers() {
+    local f
+    case "$1" in
+        osmocom)  [ -n "$RENDU" ] || return 0; for f in "$RENDU"/osmocom/*; do [ -f "$f" ] && [ "${f##*/}" != mobile.cfg ] && printf '%s\t%s\n' "$f" "/etc/osmocom/${f##*/}"; done ;;
+        mobile)   [ -n "$RENDU" ] || return 0; [ -f "$RENDU/bb/mobile.cfg" ] && printf '%s\t%s\n' "$RENDU/bb/mobile.cfg" "$MAISON/.osmocom/bb/mobile.cfg"
+                  # sudo osmo-all, sudo mobile: HOME is the one of root, the mobile reads its file there
+                  [ "$MAISON" != /root ] && [ -f "$RENDU/bb/mobile.cfg" ] && printf '%s\t%s\n' "$RENDU/bb/mobile.cfg" /root/.osmocom/bb/mobile.cfg ;;
+        asterisk) [ -n "$RENDU" ] || return 0; for f in "$RENDU"/asterisk/*.conf; do [ -f "$f" ] && [ "${f##*/}" != asound.conf ] && printf '%s\t%s\n' "$f" "/etc/asterisk/${f##*/}"; done ;;
+        *) return 1 ;;
+    esac; return 0
+}
+quoi() { case "$1" in
+    osmocom) echo "Osmocom network, rendered -> /etc/osmocom" ;; mobile) echo "the mobile -> $MAISON/.osmocom/bb/mobile.cfg" ;;
+    asterisk) echo "the PBX -> /etc/asterisk" ;; esac; }
+installer() {
+    local s src dst n m g mode
+    for s in "$@"; do
+        n=0; m=0; g=0
+        fichiers "$s" >/dev/null || { echo "install_configs : jeu « $s » inconnu ($SETS)" >&2; continue; }
+        rendu || { echo "install_configs : $s : rendu impossible, rien posé" >&2; continue; }
+        while IFS=$'\t' read -r src vrai; do
+            [ -f "$src" ] || continue
+            m=$((m+1)); dst="$DESTDIR$vrai"
+            cmp -s "$src" "$dst" 2>/dev/null && continue
+            case "$vrai" in /etc/osmocom/*) protege "$vrai" && { g=$((g+1)); continue; } ;; esac
+            # --auto: what is there stays, unless it is not a configuration of the bench
+            if [ "$AUTO" = 1 ] && [ -e "$dst" ] && ! etranger "$dst" "$vrai"; then g=$((g+1)); continue; fi
+            [ -e "$dst" ] && cp -a "$dst" "$dst.avant-configs"
+            mode=644; [ -x "$src" ] && mode=755
+            install -D -m"$mode" "$src" "$dst" && n=$((n+1))
+        done < <(fichiers "$s")
+        # what goes into the home of the user belongs to the user
+        [ "$s" = mobile ] && [ -d "$DESTDIR$MAISON/.osmocom" ] && chown -R --reference="$MAISON" "$DESTDIR$MAISON/.osmocom" 2>/dev/null
+        if [ "$m" = 0 ]; then echo "install_configs : $s : source absente (pbx manquant ?)"
+        else echo "install_configs : $s : $n fichier(s) posé(s) sur $m$([ "$g" = 0 ] || echo ", $g déjà là gardé(s)") ($(quoi "$s"))"; fi
+    done
+}
+case "${1:-}" in
+    -h|--help) sed -n '2,18p' "$SELF" | sed 's/^# \{0,1\}//' ;;
+    --sets) echo "$SETS" ;;
+    --list) role "configs : les configurations du banc et où elles vont (sudo install_configs)"
+        for s in $SETS; do
+            t=0; ok=0; r=0
+            rendu 2>/dev/null; r=1
+            # a rendered file is in place when one of the bench is there (the IMEI of the mobile is random, a file can be edited)
+            while IFS=$'\t' read -r src dst; do [ -f "$src" ] || continue; t=$((t+1)); dst="$DESTDIR$dst"
+                if cmp -s "$src" "$dst" 2>/dev/null; then ok=$((ok+1))
+                elif [ "$r" = 1 ] && [ -f "$dst" ] && ! etranger "$dst" "${dst#"$DESTDIR"}"; then ok=$((ok+1)); fi
+            done < <(fichiers "$s")
+            printf '  %-9s %2d/%-2d en place   %s\n' "$s" "$ok" "$t" "$(quoi "$s")"
+        done ;;
+    --auto) AUTO=1; shift
+        [ "$(id -u)" = 0 ] || { echo "install_configs : root requis" >&2; exit 1; }
+        [ $# -gt 0 ] || set -- $SETS
+        role "install_configs : pose des configurations manquantes ou étrangères au banc ($*)"
+        installer "$@" ;;
+    -*) echo "install_configs : « $1 » inconnu (--help)" >&2; exit 2 ;;
+    *)  [ "$(id -u)" = 0 ] || { echo "install_configs : root requis" >&2; exit 1; }
+        [ $# -gt 0 ] || set -- $SETS
+        role "install_configs : pose des configurations ($*)"
+        installer "$@" ;;
+esac

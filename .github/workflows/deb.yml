@@ -28,6 +28,21 @@ jobs:
         run: |
           sudo apt-get install -y ../pbx/dist/osmo-banc-pbx_*.deb ./dist/osmo-banc-operator_*.deb
           dpkg -L osmo-banc-operator | head -20
+          install_configs --list
+          # the configurations are installed with the package, every variable at its default value
+          sudo test -s /etc/osmocom/osmo-bsc.cfg
+          sudo test -s /etc/asterisk/pjsip.conf
+          sudo test -s /root/.osmocom/bb/mobile.cfg
+          if sudo grep -rlE '__[A-Z0-9_]+__' /etc/osmocom /etc/asterisk/pjsip.conf /etc/asterisk/extensions.conf /root/.osmocom/bb/mobile.cfg; then echo "raw templates installed"; exit 1; fi
+          sudo grep -n 'network country code' /etc/osmocom/osmo-bsc.cfg
+      - name: The stock file of an Osmocom package does not take the place back
+        run: |
+          sudo apt-get install -y asterisk-config || sudo apt-get install -y asterisk
+          if sudo grep -lE '__[A-Z0-9_]+__' /etc/asterisk/pjsip.conf; then exit 1; fi
+          # the file in place is not the one the Asterisk package ships
+          h="$(sudo md5sum /etc/asterisk/pjsip.conf | cut -d' ' -f1)"
+          if dpkg-query -W -f='${Conffiles}\n' asterisk-config asterisk 2>/dev/null | grep -F " /etc/asterisk/pjsip.conf $h"; then echo "stock pjsip.conf in place"; exit 1; fi
+          sudo grep -n 'osmo\|100101' /etc/asterisk/pjsip.conf | head -5
       - uses: actions/upload-artifact@v4
         with:
           name: osmo-banc-operator

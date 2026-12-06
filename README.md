@@ -7,7 +7,7 @@ GGSN, SGSN, PCU, Asterisk, sip-connector, SMSC), the BTS and the side-car, the t
     osmocom            # the Osmocom network, in the background (tmux attach -t calypso)
     osmocom stop | status
 
-The bench, command by command: `osmocom  interface  dspcon  qosmocon  mobile  [grgsm] [pbx] [configs]`.
+The bench, command by command: `osmocom  interface  dspcon  qosmocon  mobile  [grgsm] [pbx]`.
 `osmocom` does not start Asterisk nor osmo-sip-connector (`pbx` does). `operator` (the same
 with the PBX) and `op_norf` (osmocom then interface) are kept. `scripts/` also holds
 `start-phase.sh`, `ms-flotte.sh`, `banc-repro.sh`, `install-kernel-realtime.sh` (from the
@@ -66,9 +66,19 @@ the network patches, the « osmo-core » stage of its Dockerfile) on 2026-12-06,
 
 ## The configurations, rendered
 
-`rendre_configs DEST` renders the templates of `configs/` (and of the pbx repository) with every
-variable at its default value into DEST (`osmocom/`, `asterisk/`, `bb/`); the package
-osmo-banc-configs installs that result at install (`install_configs`). At start, `osmocom` keeps
-a file already in /etc/osmocom or /etc/asterisk, except one that is not a configuration of the
-bench - a raw template, or the stock file of an Osmocom or Asterisk package - which it replaces
-(`lib/gabarits.sh`, `gab_etranger`).
+The package installs the configurations of the bench itself, at install: `install_configs --auto`
+puts in /etc/osmocom, /etc/asterisk and ~/.osmocom/bb/mobile.cfg (the user's and root's) the
+templates of `configs/` and of the pbx repository RENDERED with every variable at its default
+value (MCC 001, MNC 01, ARFCN, Ki, IMSI...: `rendre_configs DEST` does the rendering). A raw
+template (`__MCC__`) is never installed. There is no osmo-banc-configs package any more.
+
+    install_configs --list        # the sets (osmocom, mobile, asterisk) and whether they are in place
+    sudo install_configs          # everything again (the previous file kept as FILE.avant-configs)
+    sudo install_configs osmocom  # one set
+
+`--auto` (the package, and a dpkg trigger each time another package writes into /etc/osmocom or
+/etc/asterisk) writes a file only when it is missing or when what is there is not a
+configuration of the bench: a raw template, or the stock file of an Osmocom or Asterisk package.
+A file edited by hand, or named in `/etc/osmocom/.proteges`, stays. `osmocom` applies the same
+rule at every start (`lib/gabarits.sh`, `gab_etranger`). If apt asks about a configuration file
+of /etc/osmocom ("modified"), keep the current one (N, the default).

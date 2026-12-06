@@ -1,3 +1,4 @@
 opt/GSM/operator/operator usr/bin/operator
 opt/GSM/operator/op_norf usr/bin/op_norf
 opt/GSM/operator/osmocom usr/bin/osmocom
+opt/GSM/operator/install_configs usr/bin/install_configs

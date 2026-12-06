@@ -1,0 +1,10 @@
+#!/bin/sh
+# The configurations of the bench at their places, rendered with their default values, at install
+# (install_configs --auto: what is missing, or what is not a configuration of the bench).
+# triggered: another package wrote into /etc/osmocom or /etc/asterisk (debian/triggers) - the stock
+# file of an Osmocom or Asterisk package does not take the place of the configuration of the bench.
+set -e
+case "$1" in
+    configure|triggered) /opt/GSM/operator/install_configs --auto >&2 || true ;;
+esac
+#DEBHELPER#

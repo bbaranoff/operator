@@ -5,7 +5,7 @@
 #                              background (tmux attach -t calypso; --attach to join it)
 #   osmocom stop | status      (also --stop, --status, --list, --reset: as operateur/run.sh)
 #
-# The bench, command by command:  osmocom  interface  dspcon  qosmocon  mobile  [grgsm] [pbx] [configs]
+# The bench, command by command:  osmocom  interface  dspcon  qosmocon  mobile  [grgsm] [pbx]
 # The PBX (Asterisk, osmo-sip-connector) is not started here: pbx. OSMOCOM_SKIP: the modules
 # skipped (default calypso,l2,asterisk,sip-connector).
 set -uo pipefail
