@@ -4,10 +4,17 @@ The Osmocom network of the GSM bench, and only it: the core network (STP, HLR, M
 GGSN, SGSN, PCU, Asterisk, sip-connector, SMSC), the BTS and the side-car, the tmux supervision.
 ## Commands
 
-    osmocom            # the Osmocom network, in the background (tmux attach -t calypso)
-    osmocom stop | status
+    osmocom                    # the Osmocom network, in the background (tmux attach -t calypso)
+    osmocom skip-bts skip-pcu  # the same, without these modules
+    osmocom start bts          # hot: only these modules, nothing else is touched
+    osmocom stop [bts ...]     # everything, or only these modules
+    osmocom restart bsc bts    # stop then start of these modules
+    osmocom status [bts ...]   # the state of each module
+    osmocom list               # the modules (their names: the first column)
 
-The bench, command by command: `interface  osmocom  dspcon  qosmocon  mobile  [grgsm] [pbx]`.
+The bench, command by command: `interface  osmocom  dspcon  qosmocon  mobile  [grgsm] [pbx]`,
+with `interface` and `osmocom` in either order: without `interface` (its transmitter) the BTS
+waits, and starts by itself as soon as `sudo interface` runs.
 `osmocom` does not start Asterisk nor osmo-sip-connector (`pbx` does). `operator` (the same
 with the PBX) and `op_norf` (osmocom then interface) are kept. `scripts/` also holds
 `start-phase.sh`, `ms-flotte.sh`, `banc-repro.sh`, `install-kernel-realtime.sh` (from the

@@ -35,6 +35,17 @@ mod_bts_check() {
     mod_ok
 }
 
+# The transmitter of the BTS is « interface » (its bridge). Ready: the command « interface » does not
+# exist (another transmitter: as before, the BTS is started at once), or « interface status » says
+# « pont en marche ». BTS_ATTEND_INTERFACE=0: always ready (the BTS never waits).
+# The guard below runs this very function: it receives its text (declare -f), so there is one test.
+_bts_emetteur_pret() {
+    [ "${BTS_ATTEND_INTERFACE:-1}" = 0 ] && return 0
+    command -v interface >/dev/null 2>&1 || return 0
+    local etat; etat="$(interface status 2>&1)"   # a variable: grep -q in a pipe trips pipefail
+    [[ "$etat" == *"pont en marche"* ]]
+}
+
 _bts_est_le_notre() {
     tr '\0' ' ' < "/proc/$1/cmdline" 2>/dev/null | grep -qF "$BTS_CFG"
 }
@@ -60,20 +71,39 @@ mod_bts_start() {
     # The loop restarts it after BTS_GARDIEN_PAUSE s; it waits if another BTS with the same config
     # is already running (c54x_exe/run.sh also restarts it with --bts). The pid in the file is the
     # loop's: mod_bts_stop kills the loop first, then the BTS.
+    # NO ORDER between « interface » and « osmocom »: while the transmitter is not ready
+    # (_bts_emetteur_pret) the loop does not start osmo-bts-trx (it would exit during its
+    # initialisation) and checks again every second; the same after each exit of the BTS, so
+    # interface stopped then started again brings the BTS back by itself.
     if [ "${BTS_GARDIEN:-1}" = 1 ]; then
         setsid bash -c '
-            bin="$1" cfg="$2" log="$3" pause="$4"; shift 4
+            bin="$1" cfg="$2" log="$3" pause="$4" BTS_ATTEND_INTERFACE="$6"; eval "$5"; shift 6
             while :; do
                 if pgrep -f -- "osmo-bts-trx -c $cfg\$" >/dev/null 2>&1; then sleep 2; continue; fi
+                if ! _bts_emetteur_pret; then
+                    printf "\n[gardien bts] %s : interface ne tourne pas : osmo-bts-trx attend son émetteur\n" "$(date +%T)"
+                    until _bts_emetteur_pret; do sleep 1; done
+                    printf "[gardien bts] %s : émetteur prêt (interface) : lancement de osmo-bts-trx\n" "$(date +%T)"
+                fi
                 stdbuf -oL -eL "$@" "$bin" -c "$cfg" </dev/null; rc=$?
                 printf "\n[gardien bts] %s : osmo-bts-trx sorti (code %s), relance dans %s s\n" "$(date +%T)" "$rc" "$pause"
                 sleep "$pause"
-            done' gardien-bts "$OSMO_BTS_TRX" "$BTS_CFG" "$BTS_LOG" "${BTS_GARDIEN_PAUSE:-3}" $(rt_prefixe) \
+            done' gardien-bts "$OSMO_BTS_TRX" "$BTS_CFG" "$BTS_LOG" "${BTS_GARDIEN_PAUSE:-3}" \
+            "$(declare -f _bts_emetteur_pret)" "${BTS_ATTEND_INTERFACE:-1}" $(rt_prefixe) \
             >>"$BTS_LOG" 2>&1 </dev/null &
     else
+        if ! _bts_emetteur_pret; then
+            mod_skip "interface ne tourne pas : BTS non lancée ; après sudo interface : sudo osmocom start bts"
+            return $MOD_RC_SKIP
+        fi
         setsid stdbuf -oL -eL $(rt_prefixe) "$OSMO_BTS_TRX" -c "$BTS_CFG" >>"$BTS_LOG" 2>&1 </dev/null &
     fi
     printf '%s\n' "$!" > "${RUN_DIR:-/tmp/calypso}/bts.pid"
+    # the guard waits for its transmitter: neither a failure nor a wait for the VTY (no _wait)
+    if [ "${BTS_GARDIEN:-1}" = 1 ] && ! _bts_emetteur_pret; then
+        mod_skip "en attente d'interface : la BTS démarrera seule dès que « sudo interface » tournera"
+        return $MOD_RC_SKIP
+    fi
     mod_ok
 }
 
@@ -82,7 +112,7 @@ mod_bts_wait() {
     if ! wait_until "${MOD_TIMEOUT[bts]}" "VTY de la BTS ($BTS_VTY_PORT)" have_port "$BTS_VTY_PORT"; then
         modb_tail "$BTS_LOG" 25
         if [ "$pid" != 0 ] && ! kill -0 "$pid" 2>/dev/null; then
-            mod_hint "interface tourne-t-elle (interface status) ? c'est l'émetteur de la BTS : « interface » AVANT « osmocom ». Sinon : phy/instance absente de $BTS_CFG, ou unit-id déjà pris par une autre BTS"
+            mod_hint "interface tourne-t-elle encore (interface status) ? c'est l'émetteur de la BTS : sudo interface, puis sudo osmocom start bts (avec le gardien, BTS_GARDIEN=1, la BTS l'attend et repart seule). Sinon : phy/instance absente de $BTS_CFG, ou unit-id déjà pris par une autre BTS"
             mod_fail "osmo-bts-trx s'est arrêté pendant son initialisation"
         else
             mod_hint "détail : $BTS_LOG"
