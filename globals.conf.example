@@ -220,6 +220,10 @@ PLAN_ARFCN=""
 SC_ARFCN=""
 # defaut : $(( 612 + MS_OP_ID * 2 ))   (06-banc-dsp-menu.sh:648)
 PLAN_ARFCN_BTS1=""
+# defaut : 0 : une seule BTS (bts 0, ARFCN PLAN_ARFCN) ; 1 : la seconde BTS (side-car, ARFCN_BTS1)
+# est declaree au BSC (generate_configs.sh)
+# choix : 0 | 1
+BTS1=""
 # defaut : ${PLAN_UNIT_ID_BTS1:-$(( 6000 + MS_OP_ID * 10 + 2 ))}   (06-banc-dsp-menu.sh:649)
 SC_UNIT_ID=""
 # defaut : $(( 6000 + MS_OP_ID * 10 + 2 ))   (06-banc-dsp-menu.sh:649)

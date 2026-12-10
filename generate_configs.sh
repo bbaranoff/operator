@@ -412,6 +412,7 @@ apply_config_templates() {
         printf 'PLAN_MCC=%s\n'         "$mcc"
         printf 'PLAN_MNC=%s\n'         "$mnc"
         printf 'PLAN_ARFCN=%s\n'       "$arfcn"
+        printf 'PLAN_BTS1=%s\n'        "${BTS1:-0}"
         printf 'PLAN_ARFCN_BTS1=%s\n'  "$arfcn_bts1"
         printf 'PLAN_UNIT_ID=%s\n'     "$ipa_unit_id"
         printf 'PLAN_UNIT_ID_BTS1=%s\n' "$ipa_unit_id_bts1"
@@ -492,6 +493,18 @@ apply_config_templates() {
     # network/set-node-id.sh (the only place that keeps osmo-stp, osmo-msc
     # and osmo-bsc and their cross point codes consistent) is replayed AFTER
     # the substitution. Its failure is the generation's failure.
+    # ── ONE BTS BY DEFAULT (2026-12-10) ─────────────────────────────────────
+    # The bench is one cell: bts 0 on ARFCN (1). The "bts 1" of the template (the fake_trx
+    # side-car, ARFCN_BTS1 = 612 + 2 x operator, 614) is only kept with BTS1=1: declared to the
+    # BSC, it went into the neighbour list of bts 0 (neighbor-list mode automatic), and the
+    # mobile measured and tried a cell no transceiver serves. The block goes from " bts 1" to the
+    # line before "msc 0" (which closes the network node).
+    if [ "${BTS1:-0}" != 1 ] && [ -f "$dest/osmocom/osmo-bsc.cfg" ]; then
+        sed -i '/^! ── Second BTS/,/^msc 0/{/^msc 0/!d}' "$dest/osmocom/osmo-bsc.cfg"
+        grep -q '^ bts 1$' "$dest/osmocom/osmo-bsc.cfg" && {
+            echo "generate_configs : bts 1 toujours dans osmo-bsc.cfg (BTS1=0)" >&2; return 1; }
+    fi
+
     _apply_node_ss7_addressing "$dest" || return 1
 }
 
