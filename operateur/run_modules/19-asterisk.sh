@@ -29,7 +29,9 @@ mod_asterisk_status() { _ast_ready; }
 # node (503 on the SIP side). The mesh is replayed after them when THIS run posed them (gab_pose)
 # and the WAN table has several nodes. (Was in 08-gabarits until 2026-12-04.)
 _ast_wan_rejoue() {
-    local t="${WAN_CONF_FILE:-/etc/osmo-wan.conf}" sh="${WAN_MESH_SH:-/opt/GSM/osmo-operator/network/setup-wan-mesh.sh}" n
+    local t="${WAN_CONF_FILE:-/etc/osmo-wan.conf}" sh="${WAN_MESH_SH:-}" n
+    # the script moved to the wan module (/opt/GSM/wan); the old tree is kept as a fallback
+    [ -n "$sh" ] || for sh in /opt/GSM/wan/network/setup-wan-mesh.sh /opt/GSM/osmo-operator/network/setup-wan-mesh.sh; do [ -r "$sh" ] && break; done
     gab_pose pjsip.conf || gab_pose extensions.conf || return 0
     [ -r "$t" ] && [ -r "$sh" ] || return 0
     n="$(sed -n 's/^WAN_NODE_COUNT=//p' "$t" | tail -1)"
