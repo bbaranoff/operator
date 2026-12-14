@@ -43,7 +43,24 @@ _ast_wan_rejoue() {
     fi
 }
 
+# The AMI account of the bench (/etc/asterisk/manager.d/osmo.conf): the SMS relay sends an SMS to a
+# SIP phone through it, and the phone simulator originates its calls with it. start-native.sh put
+# it there; no module did since, and every SMS from GSM to a registered smartphone was refused.
+_ast_compte_ami() {
+    local src d="${AST_ETC:-/etc/asterisk}/manager.d"
+    [ -r "$d/osmo.conf" ] && return 0
+    for src in "$d/../manager-osmo.conf" /opt/GSM/pbx/configs/manager-osmo.conf; do
+        [ -r "$src" ] || continue
+        install -d -m 755 "$d" && install -m 640 -o root -g asterisk "$src" "$d/osmo.conf" 2>/dev/null \
+            || install -m 640 "$src" "$d/osmo.conf"
+        mod_say "compte AMI du banc pose : $d/osmo.conf"
+        return 0
+    done
+    return 0
+}
+
 mod_asterisk_start() {
+    _ast_compte_ami
     _ast_wan_rejoue
     if _ast_ready; then mod_say "déjà actif — on ne relance pas"; mod_ok; return 0; fi
 

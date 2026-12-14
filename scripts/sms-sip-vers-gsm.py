@@ -115,7 +115,8 @@ def main():
         if ok:
             syslog.syslog("sms-sip-vers-gsm: %s -> %s : en file pour le telephone proxy" % (src, brut))
         return 0 if ok else 1
-    msg = {"type": "mt_sms", "dest_msisdn": dest, "from_number": src, "message_text": text}
+    # "route": the relay sends it to another node when the number is one of its own
+    msg = {"type": "mt_sms", "dest_msisdn": dest, "from_number": src, "message_text": text, "route": True}
     try:
         with socket.create_connection(RELAY, timeout=10) as s:
             s.sendall((json.dumps(msg) + "\n").encode())

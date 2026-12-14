@@ -581,6 +581,15 @@ class RelayServer(threading.Thread):
         finally:
             conn.close()
 
+    routing = None          # the routing table (main), for the SMS written on this node
+
+    @staticmethod
+    def _local_client(conn: socket.socket) -> bool:
+        try:
+            return conn.getpeername()[0] in ("127.0.0.1", "::1")
+        except OSError:
+            return False
+
     def _handle_mt_sms(self, msg: dict, conn: socket.socket):
         dest_msisdn = msg.get("dest_msisdn", "")
         from_number = msg.get("from_number", "")
@@ -615,6 +624,27 @@ class RelayServer(threading.Thread):
             response = {"status": "ok"} if ok else {"status": "error", "reason": f"SIP {dest_msisdn} : {why}"}
             conn.sendall((json.dumps(response) + '\n').encode())
             return
+
+        # An SMS written ON this node by a SIP phone (sms-sip-vers-gsm.py, "route": true, from
+        # this machine only): routed like the one of a GSM mobile - a number of another node
+        # leaves for its relay. One that ARRIVES from a relay is never sent on: no loop.
+        if msg.get("route") and self.routing is not None and self._local_client(conn):
+            dest = str(dest_msisdn).lstrip('+')
+            op = self.routing.lookup(dest)
+            if op is not None and op != self.routing.local_operator_id:
+                target = self.routing.get_operator_target(op)
+                if not target:
+                    response = {"status": "error", "reason": f"pas d adresse pour l operateur {op}"}
+                else:
+                    strip = self.routing.lookup_strip(dest)
+                    ok = send_interop_mt(target_ip=target[0], target_port=target[1], dest_msisdn=dest[strip:],
+                                         from_number=from_number, message_text=message_text,
+                                         sc_address=self.sc_address, retries=1, delay=0,   # the phone waits 10 s
+                                         connect_timeout=min(6, self.routing.connect_timeout))
+                    logging.info(f"{'✓' if ok else '✗'} SMS SIP → {dest} : par {op} ({target[0]})")
+                    response = {"status": "ok"} if ok else {"status": "error", "reason": f"refuse par le noeud {op}"}
+                conn.sendall((json.dumps(response) + '\n').encode())
+                return
 
         # Resolve with retries
         dest_imsi = hlr_msisdn_to_imsi(dest_msisdn)
@@ -849,7 +879,10 @@ class MOLogWatcher(threading.Thread):
 
         logging.info(f"MO SMS: {sender} → {dest} (from IMSI {entry.imsi})")
         if SIP_SMS_RE.fullmatch(dest.lstrip('+')):
-            self._deliver_sip(entry, dest)
+            # A phone enrolled HERE if it is registered; else the other nodes are asked (each
+            # numbers its own 3000-3999). Nothing found: the local attempt, for its message.
+            if sip_contacts(dest.lstrip('+')) or not self._deliver_sip_elsewhere(entry, dest):
+                self._deliver_sip(entry, dest)
             return
         target_op = self.routing.lookup(dest)
 
@@ -912,6 +945,27 @@ class MOLogWatcher(threading.Thread):
             logging.info(f"✓ SMS → SIP {dest} : {entry.sender_number} → {dest} ({len(text)} car.)")
         else:
             logging.error(f"✗ SMS → SIP {dest} : {why}")
+
+    def _deliver_sip_elsewhere(self, entry: MOLogEntry, dest: str) -> bool:
+        """A 3XXX that is not registered on this node: handed, bare, to the relay of each other
+        node, which delivers it by SIP if the phone is one of its own (and never forwards it
+        again: no loop). -> True when one of them took it."""
+        text = extract_text_via_sms_decode(entry.tpdu_hex) or extract_text_from_tpdu(entry.tpdu_hex) or "[undecoded]"
+        ops = []
+        for _prefix, op, _strip in self.routing.routes:
+            if op != self.operator_id and op not in ops:
+                ops.append(op)
+        for op in ops:
+            target = self.routing.get_operator_target(op)
+            if not target:
+                continue
+            if send_interop_mt(target_ip=target[0], target_port=target[1], dest_msisdn=dest.lstrip('+'),
+                               from_number=entry.sender_number, message_text=text,
+                               sc_address=self.sc_address, sender_imsi=entry.imsi, retries=1, delay=0,
+                               connect_timeout=self.routing.connect_timeout):
+                logging.info(f"✓ SMS → SIP {dest} : chez {op} ({target[0]})")
+                return True
+        return False
 
     def _deliver_local(self, entry: MOLogEntry, dest_msisdn: str):
         dest_imsi = hlr_msisdn_to_imsi(dest_msisdn)
@@ -997,6 +1051,7 @@ def main():
         logging.info("  Payload    : IP (texte dans le relais TCP)")
 
     server = RelayServer(port=args.port, operator_id=op_id, sc_address=sc_address)
+    server.routing = routing
     server.start()
 
     watcher = MOLogWatcher(log_path=mo_log, routing=routing, operator_id=op_id, sc_address=sc_address)
