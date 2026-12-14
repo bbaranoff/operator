@@ -132,6 +132,7 @@ mod_bts_wait() {
         mod_say "aucune mention de RSL dans $BTS_LOG pour l'instant — surveillez l'OML côté BSC"
     fi
     mod_say "ordonnancement : $(rt_etat "$pid")"
+    declare -F core_pcu_socket_droits >/dev/null && core_pcu_socket_droits "${PCU_SOCKET:-/tmp/pcu_bts}"    # osmo-pcu (user osmocom) may connect
     mod_ok
 }
 

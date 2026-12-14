@@ -30,8 +30,9 @@ mod_pcu_start() {
     core_svc_start "$PCU_UNIT" "$(core_bin osmo-pcu)" -c "$(_pcu_cfg)" \
         || { mod_fail "systemctl start $PCU_UNIT a échoué"
              mod_hint "journalctl -u $PCU_UNIT -n 30"; return $MOD_RC_FAIL; }
-    # [2026-12-04] no chmod 777 on the PCU socket: osmo-pcu and osmo-bts-trx both run as root
-    # (systemd User=root); a world-writable socket only let any local user talk to the PCU.
+    # [2026-12-14] the socket of a BTS already there, opened to the group of osmo-pcu (the unit of
+    # the package runs as « osmocom », the BTS as root); 60-bts.sh does it for a BTS started after
+    core_pcu_socket_droits "$PCU_SOCKET"
     mod_ok
 }
 

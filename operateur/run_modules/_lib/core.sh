@@ -113,6 +113,18 @@ core_unix_listen() {
         || [ -S "$p" ]
 }
 
+# [2026-12-14] The PCU socket of the BTS, opened to the group of osmo-pcu. osmo-bts-trx is started
+# by the bench as ROOT and creates the socket root:root 755; the osmo-pcu of the package runs as
+# the user « osmocom » (its systemd unit) and its connect() was refused for ever (« Failed to
+# connect to the BTS (/tmp/pcu_bts). Retrying... »). Group osmocom, 660: not world-writable.
+core_pcu_socket_droits() {
+    local p="${1:-/tmp/pcu_bts}" g
+    [ -S "$p" ] || return 0
+    g="$(systemctl show -p Group --value osmo-pcu 2>/dev/null)"; g="${g:-osmocom}"
+    getent group "$g" >/dev/null 2>&1 || return 0
+    chgrp "$g" "$p" 2>/dev/null && chmod 660 "$p" 2>/dev/null || true
+}
+
 core_ip_local() {
     local w="$1"
     case "$w" in ""|0.0.0.0|127.*) return 0 ;; esac
