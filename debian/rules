@@ -13,3 +13,9 @@ override_dh_auto_clean override_dh_auto_build override_dh_auto_test:
 override_dh_auto_install:
 	install -d $(DEST)
 	tar --exclude=./debian --exclude=./dist --exclude=./.git --exclude=./.github --exclude=./.gitignore -cf - . | tar -C $(DEST) -xf -
+	# osmo-mncc-csd: the MNCC switch (data calls), a systemd unit, and osmo-sip-connector pulls it
+	install -D -m644 systemd/osmo-mncc-csd.service debian/osmo-banc-operator.osmo-mncc-csd.service
+	install -D -m644 systemd/osmo-sip-connector-mncc-csd.conf debian/osmo-banc-operator/usr/lib/systemd/system/osmo-sip-connector.service.d/mncc-csd.conf
+
+override_dh_installsystemd:
+	dh_installsystemd --name=osmo-mncc-csd

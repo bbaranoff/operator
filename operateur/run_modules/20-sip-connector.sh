@@ -33,9 +33,30 @@ mod_sip_connector_check() {
     mod_ok
 }
 
+# DATA CALLS (CSD). osmo-sip-connector and Asterisk carry voice only. When its socket-path is not the
+# MSC's own socket, osmo-sip-connector sits behind osmo-mncc-csd (operateur/tools/osmo-mncc-csd.py):
+#   osmo-msc <- /tmp/msc_mncc -> osmo-mncc-csd <- /tmp/msc_mncc_sip -> osmo-sip-connector
+# which keeps the data calls (a V.110 modem, or the called mobile) and passes the voice on. It is
+# started here, before osmo-sip-connector: « pbx » plays this module alone. With systemd the unit
+# osmo-mncc-csd (systemd/osmo-mncc-csd.service, in the package) is also pulled by osmo-sip-connector.
+: "${CSD_UNIT:=osmo-mncc-csd}"
+: "${CSD_BIN:=$MODDIR/../tools/osmo-mncc-csd.py}"
+_sipc_msc_mncc() { core_cfg_field "$(core_cfg osmo-msc)" '^[[:space:]]*mncc external[[:space:]]' 3 /tmp/msc_mncc; }
+_sipc_csd_voulu() { [ "$(_sipc_mncc)" != "$(_sipc_msc_mncc)" ]; }
+_sipc_csd_alive() { core_unit_active "$CSD_UNIT" || have_proc "osmo-mncc-csd"; }
+_sipc_csd_start() {
+    _sipc_csd_voulu || return 0
+    _sipc_csd_alive && return 0
+    [ -r "$CSD_BIN" ] || { mod_fail "aiguilleur MNCC introuvable : $CSD_BIN (socket-path $(_sipc_mncc))"; return 1; }
+    core_svc_start "$CSD_UNIT" python3 -u "$CSD_BIN" --msc "$(_sipc_msc_mncc)" --sip "$(_sipc_mncc)" \
+        || { mod_fail "démarrage de $CSD_UNIT échoué"; mod_hint "journalctl -u $CSD_UNIT -n 30"; return 1; }
+    wait_until 10 "socket de l'aiguilleur MNCC ($(_sipc_mncc))" have_unix "$(_sipc_mncc)"
+}
+
 mod_sip_connector_status() { core_unit_active "$SIPC_UNIT" || have_proc "osmo-sip-connector -c"; }
 
 mod_sip_connector_start() {
+    _sipc_csd_start || return $MOD_RC_FAIL
     core_svc_start "$SIPC_UNIT" "$(core_bin osmo-sip-connector)" -c "$(_sipc_cfg)" \
         || { mod_fail "systemctl start $SIPC_UNIT a échoué"
              mod_hint "journalctl -u $SIPC_UNIT -n 30"; return $MOD_RC_FAIL; }
@@ -62,4 +83,4 @@ mod_sip_connector_wait() {
     mod_ok
 }
 
-mod_sip_connector_stop() { core_svc_stop "$SIPC_UNIT" "osmo-sip-connector -c"; }
+mod_sip_connector_stop() { core_svc_stop "$SIPC_UNIT" "osmo-sip-connector -c"; core_svc_stop "$CSD_UNIT" "osmo-mncc-csd"; }

@@ -1,8 +1,9 @@
 # osmo-mncc-csd - the MNCC switch between osmo-msc and osmo-sip-connector: voice calls go on to
 # osmo-sip-connector untouched, data calls (CSD, TCH/F9.6) end here on a V.110 modem.
 #   osmo-msc <- /tmp/msc_mncc -> osmo-mncc-csd <- /tmp/msc_mncc_sip -> osmo-sip-connector
-# Installed with operateur/tools/osmo-mncc-csd.py as /usr/local/bin/osmo-mncc-csd; goes with
-# « socket-path /tmp/msc_mncc_sip » in osmo-sip-connector.cfg. It waits for the MSC and takes it
+# In the package osmo-banc-operator (enabled at install, pulled by osmo-sip-connector through
+# osmo-sip-connector.service.d/mncc-csd.conf); goes with « socket-path /tmp/msc_mncc_sip » in
+# osmo-sip-connector.cfg. It waits for the MSC and takes it
 # back after a restart by itself.
 [Unit]
 Description=Osmocom MNCC switch: voice to osmo-sip-connector, data calls (CSD) to a V.110 modem
@@ -14,8 +15,11 @@ Type=simple
 User=osmocom
 Group=osmocom
 Environment=PYTHONUNBUFFERED=1
+# Only where osmo-sip-connector is configured behind it: the MSC takes ONE MNCC client, and a switch
+# started beside an osmo-sip-connector still on /tmp/msc_mncc would fight it for the socket.
+ExecCondition=/bin/grep -qE "^[[:space:]]*socket-path[[:space:]]+/tmp/msc_mncc_sip" /etc/osmocom/osmo-sip-connector.cfg
 ExecStartPre=-/bin/rm -f /tmp/msc_mncc_sip
-ExecStart=/usr/local/bin/osmo-mncc-csd --msc /tmp/msc_mncc --sip /tmp/msc_mncc_sip
+ExecStart=/usr/bin/python3 /opt/GSM/operator/operateur/tools/osmo-mncc-csd.py --msc /tmp/msc_mncc --sip /tmp/msc_mncc_sip
 Restart=always
 RestartSec=2
 

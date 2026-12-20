@@ -8,3 +8,4 @@ debian/*.substvars
 debian/*.debhelper.log
 debian/debhelper-build-stamp
 debian/osmo-banc-operator/
+debian/osmo-banc-operator.osmo-mncc-csd.service
