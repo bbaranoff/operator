@@ -1,0 +1,23 @@
+# osmo-mncc-csd - the MNCC switch between osmo-msc and osmo-sip-connector: voice calls go on to
+# osmo-sip-connector untouched, data calls (CSD, TCH/F9.6) end here on a V.110 modem.
+#   osmo-msc <- /tmp/msc_mncc -> osmo-mncc-csd <- /tmp/msc_mncc_sip -> osmo-sip-connector
+# Installed with operateur/tools/osmo-mncc-csd.py as /usr/local/bin/osmo-mncc-csd; goes with
+# « socket-path /tmp/msc_mncc_sip » in osmo-sip-connector.cfg. It waits for the MSC and takes it
+# back after a restart by itself.
+[Unit]
+Description=Osmocom MNCC switch: voice to osmo-sip-connector, data calls (CSD) to a V.110 modem
+After=osmo-msc.service
+Before=osmo-sip-connector.service
+
+[Service]
+Type=simple
+User=osmocom
+Group=osmocom
+Environment=PYTHONUNBUFFERED=1
+ExecStartPre=-/bin/rm -f /tmp/msc_mncc_sip
+ExecStart=/usr/local/bin/osmo-mncc-csd --msc /tmp/msc_mncc --sip /tmp/msc_mncc_sip
+Restart=always
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target
