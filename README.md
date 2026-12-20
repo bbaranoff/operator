@@ -62,6 +62,23 @@ osmo-hlr dies on `libosmoabis.so.17` (osmo-operator 0b979ce).
 The phone is started by hand: `dspcon` (c54x_exe), `qosmocon` (qosmo), `mobile`.
 Each command prints its role in yellow at start.
 
+## Data calls (CSD): `osmo-mncc-csd`
+
+The MSC is in `mncc external` and takes one MNCC client. Neither osmo-sip-connector nor Asterisk
+carries a data call, so a switch sits between them: `operateur/tools/osmo-mncc-csd.py` connects to
+the MSC (`/tmp/msc_mncc`) and offers osmo-sip-connector its own socket (`/tmp/msc_mncc_sip`, the
+`socket-path` of `configs/osmo-sip-connector.cfg`). Voice goes through untouched. A data call
+(bearer capability other than speech) stays in the switch: a V.110 modem on the host (RTP CLEARMODE
+with osmo-mgw) for the service numbers, 9600 (a greeting) and 9601 (echo) by default, or the two
+mobiles joined to each other when the called number is a subscriber.
+
+    mobile> call 1 9601 data          # then: socat -,raw,echo=0 UNIX-CONNECT:/tmp/ms_data
+
+It is the unit `osmo-mncc-csd` (installed and enabled by the package, started before
+osmo-sip-connector; it only starts when osmo-sip-connector.cfg names `/tmp/msc_mncc_sip`), and
+`operateur/run_modules/20-sip-connector.sh` starts it the same way. TCH/F9.6 only (9600 bit/s,
+about 750 bytes/s measured), with the free DSP ROM of c54x_exe.
+
 ## Neighbours
 
 osmo-operator (`/opt/GSM/osmo-operator`) orchestrates the bench and finds this repository
