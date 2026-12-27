@@ -76,9 +76,6 @@ flags_of() {
 patches_of() {   # the bench's patches (patches/), applied after the checkout
     case "$1" in
         osmo-trx) echo "osmo-trx-ipc-ts-frame-align.patch osmo-trx-rach-per-ra-table.patch" ;;
-        osmo-bts) echo "osmo-bts-force-rand-toy.patch" ;;
-        osmo-hlr) echo "osmo-hlr-force-rand-toy.patch" ;;
-        osmo-msc) echo "osmo-msc-force-rand-toy.patch" ;;
     esac
 }
 mark_of() { local p; p="$(patches_of "$1")"; echo "$MARK_DIR/$1-$2${p:++patches}"; }

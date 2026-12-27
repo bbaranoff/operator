@@ -50,7 +50,7 @@ The same packages, frozen (versions in `versions-obs.txt`, sums in `obs-SHA256SU
 https://github.com/bbaranoff/osmo-operator/releases/download/debs-19042026/
 
 One stack only: these packages OR `make osmo` (/usr/local), never both. The packages lack the
-bench's patches (`install.sh --list`, e.g. osmo-hlr force-rand). Two stacks on one machine:
+bench's patches (`install.sh --list`, e.g. osmo-trx IPC). Two stacks on one machine:
 osmo-hlr dies on `libosmoabis.so.17` (osmo-operator 0b979ce).
 
 ## Run
