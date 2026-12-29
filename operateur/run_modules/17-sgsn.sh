@@ -15,6 +15,9 @@ MOD_ENABLED_IF[sgsn]='[ "${NO_OSMO_START:-0}" != 1 ] && [ "${CORE_GPRS:-1}" = 1 
 _sgsn_cfg()  { core_cfg osmo-sgsn; }
 _sgsn_ns_ip()   { core_cfg_field "$(_sgsn_cfg)" '^[[:space:]]*listen[[:space:]]+[0-9]' 2 ""; }
 _sgsn_ns_port() { core_cfg_field "$(_sgsn_cfg)" '^[[:space:]]*listen[[:space:]]+[0-9]' 3 23000; }
+# the address osmo-sgsn binds its GTP socket to: an address no interface carries (a LAN address
+# left in the installed file) makes the unit restart in a loop, with nothing said at the start
+_sgsn_gtp_ip()  { core_cfg_field "$(_sgsn_cfg)" '^[[:space:]]*gtp[[:space:]]+local-ip[[:space:]]' 3 ""; }
 
 mod_sgsn_check() {
     core_bin osmo-sgsn >/dev/null || { mod_fail "binaire osmo-sgsn introuvable"; return $MOD_RC_FAIL; }
@@ -25,6 +28,11 @@ mod_sgsn_check() {
     if [ -n "$ip" ] && ! core_ip_local "$ip"; then
         mod_hint "corrigez « ns / bind udp local / listen » dans $(_sgsn_cfg)"
         mod_fail "adresse NS $ip portée par aucune interface"; return $MOD_RC_FAIL
+    fi
+    ip="$(_sgsn_gtp_ip)"
+    if [ -n "$ip" ] && ! core_ip_local "$ip"; then
+        mod_hint "corrigez « gtp local-ip » dans $(_sgsn_cfg) (gabarit : 127.0.0.1)"
+        mod_fail "adresse GTP $ip portée par aucune interface"; return $MOD_RC_FAIL
     fi
     mod_ok
 }
