@@ -254,7 +254,9 @@ for m in "${selected[@]}"; do
 
     say_begin "$(t_mod "$m")"
 
-    if [ $FORCE -eq 0 ] && declare -F "${p}_status" >/dev/null && "${p}_status" >>"$log" 2>&1; then
+    # running, but older than its configuration (a fresh install): not skipped, core_svc_start restarts it
+    if [ $FORCE -eq 0 ] && declare -F "${p}_status" >/dev/null && "${p}_status" >>"$log" 2>&1 \
+       && ! mod_perime "$m"; then
         say_end "$(t skip)" "$C_SK" "$(t_mod "$m")" "$(t deja)"
         STATE[$m]=skip; nb_skip=$((nb_skip+1)); continue
     fi

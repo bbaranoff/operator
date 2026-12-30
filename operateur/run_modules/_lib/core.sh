@@ -48,6 +48,14 @@ core_unit_perimee() {   # core_unit_perimee UNIT CONFIG
     [[ "$t" =~ ^[0-9]+$ && "$m" =~ ^[0-9]+$ ]] && [ "$m" -ge "$t" ]
 }
 
+# the same for a module: its unit (MOD_JOURNAL) and its configuration (MOD_CONFIG), when it has one of each
+mod_perime() {
+    local u="${MOD_JOURNAL[$1]:-}" c="${MOD_CONFIG[$1]:-}"
+    [ -n "$u" ] && [ -n "$c" ] || return 1
+    case "$u$c" in *" "*) return 1 ;; esac
+    core_unit_perimee "$u" "$OSMOCOM_CFG/$c"
+}
+
 core_svc_start() {
     local unit="$1" bin="$2" cfg="" a prec=""; shift 2
     for a in "$@"; do [ "$prec" = -c ] && cfg="$a"; prec="$a"; done

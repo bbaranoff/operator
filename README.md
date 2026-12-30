@@ -6,6 +6,7 @@ GGSN, SGSN, PCU, Asterisk, sip-connector, SMSC), the BTS and the side-car, the t
 
     osmocom                    # the Osmocom network, in the background (tmux attach -t calypso)
     osmocom skip-bts skip-pcu  # the same, without these modules
+    osmocom sip                # the network and osmo-sip-connector (127.0.0.1:5061), without Asterisk
     osmocom start bts          # hot: only these modules, nothing else is touched
     osmocom stop [bts ...]     # everything, or only these modules
     osmocom restart bsc bts    # stop then start of these modules
@@ -15,7 +16,7 @@ GGSN, SGSN, PCU, Asterisk, sip-connector, SMSC), the BTS and the side-car, the t
 The bench, command by command: `interface  osmocom  dspcon  qosmocon  mobile  [grgsm] [pbx]`,
 with `interface` and `osmocom` in either order: without `interface` (its transmitter) the BTS
 waits, and starts by itself as soon as `sudo interface` runs.
-`osmocom` does not start Asterisk nor osmo-sip-connector (`pbx` does). `operator` (the same
+`osmocom` does not start Asterisk nor osmo-sip-connector (`pbx` does; `osmocom sip` starts the connector alone). `operator` (the same
 with the PBX) and `op_norf` (osmocom then interface) are kept. `scripts/` also holds
 `start-phase.sh`, `ms-flotte.sh`, `banc-repro.sh`, `install-kernel-realtime.sh` (from the
 former scripts repository).

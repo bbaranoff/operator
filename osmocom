@@ -3,6 +3,8 @@
 #
 #   osmocom [all] [skip-<module> ...]   the whole network (STP, HLR, MGW, MSC, BSC, BTS...) in the
 #                                       background, except the modules named (tmux attach -t calypso)
+#   osmocom sip [skip-<module> ...]     the same, with osmo-sip-connector (127.0.0.1:5061) and its MNCC
+#                                       switch, osmo-mncc-csd: for an Asterisk started by hand (also --sip)
 #   osmocom start <module> ...          HOT: starts only these modules, nothing else is touched
 #   osmocom stop [<module> ...]         stops everything, or only these modules
 #   osmocom restart <module> ...        stop, then start, of these modules only
@@ -15,7 +17,7 @@
 # interface (the transmitter of the BTS) and osmocom: in either order. Without interface the
 # BTS waits for it and starts by itself as soon as « sudo interface » runs.
 # The bench, command by command:  interface  osmocom  dspcon  qosmocon  mobile  [grgsm] [pbx]
-# The PBX (Asterisk, osmo-sip-connector) is not started here: pbx. OSMOCOM_SKIP: the modules
+# The PBX (Asterisk, osmo-sip-connector) is not started here: pbx, or sip for the connector alone. OSMOCOM_SKIP: the modules
 # skipped by a full start (default calypso,l2,asterisk,sip-connector).
 set -uo pipefail
 SELF="$(readlink -f "${BASH_SOURCE[0]}")"; TREE="$(dirname "$SELF")"; RUN="$TREE/operateur/run.sh"
@@ -94,11 +96,12 @@ start|stop|restart|status)
 esac
 
 # the full start, less OSMOCOM_SKIP and the skip-<module> given
-skip="${OSMOCOM_SKIP:-calypso,l2,asterisk,sip-connector}"; attach=0 dry=0 args=()
+skip="${OSMOCOM_SKIP:-calypso,l2,asterisk,sip-connector}"; attach=0 dry=0 sip=0 args=()
 [ "$cmd" = all ] && shift
 while [ $# -gt 0 ]; do
     case "$1" in
         skip-*)      connu "${1#skip-}"; skip="$skip,${1#skip-}" ;;
+        sip|--sip)   sip=1 ;;
         --attach)    attach=1 ;;
         --no-attach) ;;
         --skip)      [ $# -gt 1 ] && { skip="$skip,$2"; shift; } ;;
@@ -108,6 +111,11 @@ while [ $# -gt 0 ]; do
     esac
     shift
 done
+# sip: osmo-sip-connector is no longer skipped (skip-sip-connector and --skip, given too, are overridden)
+if [ "$sip" = 1 ]; then
+    skip=",$skip,"; while [[ "$skip" == *,sip-connector,* ]]; do skip="${skip//,sip-connector,/,}"; done
+    skip="${skip#,}"; skip="${skip%,}"
+fi
 role "osmocom : le réseau - les services Osmocom avec leur configuration"
 "$TREE/operateur/run.sh" --skip "$skip" --no-attach "${args[@]}"; rc=$?
 in_csv "$skip" bts || [ "$dry" = 1 ] || avertir_bts
