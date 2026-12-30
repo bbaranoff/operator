@@ -65,6 +65,22 @@ fichiers() {
 quoi() { case "$1" in
     osmocom) echo "Osmocom network, rendered -> /etc/osmocom" ;; mobile) echo "the mobile -> $MAISON/.osmocom/bb/mobile.cfg" ;;
     asterisk) echo "the PBX -> /etc/asterisk" ;; esac; }
+# a service already running does not read its configuration again: the Osmocom packages start theirs on the
+# stock files, BEFORE the bench writes its own. Those whose file has just been written are restarted
+# (deb-systemd-invoke: policy-rc.d is obeyed, nothing starts while an image is being built).
+POSES=()
+relire() {
+    local f u vus=" " inv=systemctl
+    [ -z "$DESTDIR" ] && [ -d /run/systemd/system ] && command -v systemctl >/dev/null 2>&1 || return 0
+    command -v deb-systemd-invoke >/dev/null 2>&1 && inv=deb-systemd-invoke
+    for f in "${POSES[@]}"; do
+        case "$f" in /etc/osmocom/osmo-*.cfg) u="${f##*/}"; u="${u%.cfg}" ;; /etc/asterisk/*) u=asterisk ;; *) continue ;; esac
+        case "$vus" in *" $u "*) continue ;; esac; vus+="$u "
+        systemctl is-active --quiet "$u.service" 2>/dev/null || continue
+        if "$inv" restart "$u.service" >/dev/null 2>&1; then echo "install_configs : $u redémarré sur sa nouvelle configuration"
+        else echo "install_configs : $u : redémarrage en échec (journalctl -u $u)" >&2; fi
+    done
+}
 installer() {
     local s src dst n m g a mode
     for s in "$@"; do
@@ -85,13 +101,14 @@ installer() {
             if [ "$AUTO" = 1 ] && [ -e "$dst" ] && ! etranger "$dst" "$vrai"; then g=$((g+1)); continue; fi
             [ -e "$dst" ] && cp -a "$dst" "$dst.avant-configs"
             mode=644; [ -x "$src" ] && mode=755
-            install -D -m"$mode" "$src" "$dst" && n=$((n+1))
+            install -D -m"$mode" "$src" "$dst" && { n=$((n+1)); POSES+=("$vrai"); }
         done < <(fichiers "$s")
         # what goes into the home of the user belongs to the user
         [ "$s" = mobile ] && [ -d "$DESTDIR$MAISON/.osmocom" ] && chown -R --reference="$MAISON" "$DESTDIR$MAISON/.osmocom" 2>/dev/null
         if [ "$m" = 0 ]; then echo "install_configs : $s : source absente (pbx manquant ?)"
         else echo "install_configs : $s : $n fichier(s) posé(s) sur $m$([ "$g" = 0 ] || echo ", $g déjà là gardé(s)")$([ "$a" = 0 ] || echo ", $a laissé(s) à dpkg (posés au déclencheur)") ($(quoi "$s"))"; fi
     done
+    relire
 }
 case "${1:-}" in
     -h|--help) sed -n '2,18p' "$SELF" | sed 's/^# \{0,1\}//' ;;

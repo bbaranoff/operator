@@ -36,11 +36,29 @@ core_unit_active() { core_has_systemd && systemctl is-active --quiet "$1"; }
 core_nrestarts()   { core_has_systemd && systemctl show -p NRestarts --value "$1" 2>/dev/null || echo 0; }
 core_pidfile()     { printf '%s/%s.pid\n' "$RUN_DIR" "$1"; }
 
+# [2026-12-30] the unit runs, but was started BEFORE its configuration was written: it still has the old
+# one, and « systemctl start » does nothing on a running unit. Seen on a fresh install: apt starts osmo-bsc
+# on its stock file (BTS 6969) 14 s before the bench writes its own (BTS 6010); the BSC then refuses the
+# BTS for ever, and the PCU says « BTS not available ».
+core_unit_perimee() {   # core_unit_perimee UNIT CONFIG
+    local t m
+    [ -r "${2:-}" ] && core_unit_active "$1" || return 1
+    t="$(systemctl show -p ActiveEnterTimestamp --timestamp=unix --value "$1" 2>/dev/null)"; t="${t#@}"
+    m="$(stat -c %Y "$2" 2>/dev/null)"
+    [[ "$t" =~ ^[0-9]+$ && "$m" =~ ^[0-9]+$ ]] && [ "$m" -ge "$t" ]
+}
+
 core_svc_start() {
-    local unit="$1" bin="$2"; shift 2
+    local unit="$1" bin="$2" cfg="" a prec=""; shift 2
+    for a in "$@"; do [ "$prec" = -c ] && cfg="$a"; prec="$a"; done
     mkdir -p "$RUN_DIR" "$LOG_DIR" 2>/dev/null || true
     core_nrestarts "$unit" > "$RUN_DIR/$unit.nrestarts" 2>/dev/null || true
     if core_unit_exists "$unit"; then
+        if core_unit_perimee "$unit" "$cfg"; then
+            mod_say "systemctl restart $unit (démarré avant l'écriture de $cfg)"
+            systemctl restart "$unit" || return 1
+            return 0
+        fi
         mod_say "systemctl start $unit"
         systemctl start "$unit" || return 1
         return 0
